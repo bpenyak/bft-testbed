@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# One runner of an experimental run (notes/EXPERIMENT_PROTOCOL.md; step 3).
+# Mesh of n+1 nodes (infra/net/mesh.py, D2a): ranks 0..n-1 are QBFT validators,
+# rank n is the load generator and coordinator (genesis, run start, run end).
+# Env: JOB_IDX, JOBS, CONFIG (configs/runs/*.json), BESU_IMAGE, OUT
+#      + GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, RUN_KEY for signalling.
+# Only public material goes to $OUT (public artifact) and $SHARE (mesh-only HTTP).
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+LIB=(python3 "$ROOT/infra/probe/probe_lib.py")
+MESH=(python3 "$ROOT/infra/net/mesh.py")
+: "${JOB_IDX:?}" "${JOBS:?}" "${CONFIG:?}" "${BESU_IMAGE:?}" "${OUT:?}"
+cfg() { python3 -c "import json,sys; c=json.load(open('$CONFIG')); print(eval(sys.argv[1], {}, {'c': c}))" "$1"; }
+NV=$(cfg 'c["n"]')
+NEED=$((NV + 1))
+TARGET_RTT_MS=$(cfg 'c.get("target_rtt_ms", 80)')
+PERIOD=$(cfg 'c["besu"]["block_period_s"]')
+REQ_TIMEOUT=$(cfg 'c["besu"]["request_timeout_s"]')
+RUN_TIMEOUT=$(cfg 'c.get("run_timeout_s", 7200)')
+export SHARE="${RUNNER_TEMP:-/tmp}/share"
+DATA="${RUNNER_TEMP:-/tmp}/besu-data"
+WORK="${RUNNER_TEMP:-/tmp}/work"
+mkdir -p "$OUT" "$SHARE/flags" "$DATA" "$WORK"
+chmod 777 "$DATA" "$WORK"
+cp "$CONFIG" "$OUT/config.json"
+
+log() { echo "[$(date -u +%H:%M:%S) j$JOB_IDX] $*"; }
+status() { echo "{\"stage\": \"$1\", \"ok\": $2, \"t\": $(date +%s)}" >> "$OUT/stages.jsonl"; }
+DOCKER_USER="$(id -u):$(id -g)"
+besu() { docker run --rm --user "$DOCKER_USER" -v "$DATA:/data" -v "$WORK:/work" "$BESU_IMAGE" "$@"; }
+
+# --- 0. tools and environment
+log "installing tools"
+sudo apt-get update -qq >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools faketime nftables >/dev/null
+docker pull -q "$BESU_IMAGE" >/dev/null
+docker image inspect --format '{{json .RepoDigests}}' "$BESU_IMAGE" > "$OUT/besu_image_digest.json"
+"${LIB[@]}" env-info > "$OUT/env.json"
+chronyc tracking > "$OUT/chrony.txt" 2>&1 || timedatectl timesync-status > "$OUT/chrony.txt" 2>&1 || true
+
+# --- 1. mesh of n+1 nodes, RTT equalisation (gates V1)
+set +e
+"${MESH[@]}" up --need "$NEED"
+rc=$?
+set -e
+if [ "$rc" -eq 3 ]; then
+  log "spare runner, not selected"; status selected false; exit 0
+elif [ "$rc" -ne 0 ]; then
+  status mesh false; exit 1
+fi
+export IDX N="$NEED"
+IDX=$(cat "$OUT/rank")
+WGIP=$("${LIB[@]}" ip)
+python3 -m http.server 8000 --bind "$WGIP" --directory "$SHARE" >/dev/null 2>&1 &
+"${LIB[@]}" barrier http_up
+"${LIB[@]}" barrier baseline_done
+"${MESH[@]}" equalize --target-rtt "$TARGET_RTT_MS"
+"${LIB[@]}" barrier equalized
+"${MESH[@]}" verify --target-rtt "$TARGET_RTT_MS" --tolerance 5
+"${LIB[@]}" barrier net_done
+status network true
+
+# --- 2. keys and genesis (validators: keys; generator: senders, genesis)
+if [ "$IDX" -lt "$NV" ]; then
+  ROLE=validator
+  # Besu no longer creates a missing node key; the key file never leaves this runner.
+  (umask 077; printf '0x%s' "$(openssl rand -hex 32)" > "$DATA/key")
+  besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
+  besu --data-path=/data public-key export-address --to=/data/address >/dev/null
+  cp "$DATA/key.pub" "$DATA/address" "$SHARE/"
+else
+  ROLE=generator
+  python3 -m venv "$WORK/venv"
+  "$WORK/venv/bin/pip" install -q eth-account==0.13.4 aiohttp==3.11.10 coincurve==20.0.0
+  PY="$WORK/venv/bin/python"
+  "$PY" "$HERE/driver.py" senders --config "$CONFIG" --out "$WORK/alloc.json"
+fi
+echo "$ROLE" > "$OUT/role"
+"${LIB[@]}" barrier keys_ready
+if [ "$ROLE" = generator ]; then
+  for i in $(seq 0 $((NV - 1))); do
+    mkdir -p "$WORK/collected/n$i"
+    "${LIB[@]}" fetch "$i" address "$WORK/collected/n$i/address"
+    "${LIB[@]}" fetch "$i" key.pub "$WORK/collected/n$i/key.pub"
+  done
+  "${LIB[@]}" validators --validators "$NV" --collected "$WORK/collected" --out "$WORK/validators.json"
+  besu rlp encode --from=/work/validators.json --type=QBFT_EXTRA_DATA --to=/work/extra_data.txt >/dev/null
+  "${LIB[@]}" genesis --validators "$NV" --collected "$WORK/collected" \
+    --extra-data "$WORK/extra_data.txt" --alloc "$WORK/alloc.json" \
+    --block-period "$PERIOD" --request-timeout "$REQ_TIMEOUT"
+  cp "$SHARE/genesis.json" "$SHARE/static-nodes.json" "$OUT/"
+  touch "$SHARE/flags/genesis_ready"
+fi
+GEN=$NV
+"${LIB[@]}" fetch "$GEN" flags/genesis_ready "$WORK/genesis_ready"
+"${LIB[@]}" barrier genesis_ready
+
+# --- 3. validators: Besu, resource accounting, faults; generator: driver
+if [ "$ROLE" = validator ]; then
+  "${LIB[@]}" fetch "$GEN" genesis.json "$DATA/genesis.json"
+  "${LIB[@]}" fetch "$GEN" static-nodes.json "$DATA/static-nodes.json"
+  SKEW=$(cfg "next((f['offset_s'] for f in c.get('faults', []) if f['type'] == 'clock_skew' and $IDX in f['ranks']), '')")
+  FT=()
+  if [ -n "$SKEW" ]; then
+    LIBFT=$(dpkg -L libfaketime | grep 'libfaketime.so.1$' | head -1)
+    FT=(-v "$LIBFT:/opt/faketime.so:ro" -e LD_PRELOAD=/opt/faketime.so
+        -e FAKETIME="$(case $SKEW in -*) echo "$SKEW";; *) echo "+$SKEW";; esac)s"
+        -e FAKETIME_DONT_FAKE_MONOTONIC=1)
+    log "clock skew ${SKEW}s for Besu"
+  fi
+  BESU_EXTRA=$(cfg '" ".join(c["besu"].get("extra_flags", []))')
+  log "starting Besu"
+  # JSON-RPC listens only on the WireGuard address (private mesh, not the internet).
+  # shellcheck disable=SC2086
+  docker run -d --name besu --network host --user "$DOCKER_USER" "${FT[@]}" \
+    -v "$DATA:/data" "$BESU_IMAGE" \
+    --data-path=/data --genesis-file=/data/genesis.json \
+    --p2p-host="$WGIP" --p2p-interface="$WGIP" --p2p-port=30303 \
+    --discovery-enabled=false \
+    --rpc-http-enabled --rpc-http-host="$WGIP" --rpc-http-port=8545 \
+    --rpc-http-api=ETH,NET,QBFT,ADMIN,TXPOOL --host-allowlist='*' \
+    --rpc-http-max-active-connections=1000 \
+    --min-gas-price=0 \
+    --tx-pool-max-prioritized=20000 --tx-pool-max-future-by-sender=1000 \
+    --metrics-enabled --metrics-host=127.0.0.1 --metrics-port=9545 $BESU_EXTRA >/dev/null
+  python3 "$ROOT/metrics/resources.py" --out "$OUT" > "$OUT/resources.log" 2>&1 &
+  RES_PID=$!
+  ( "${LIB[@]}" fetch "$GEN" run_start.json "$WORK/run_start.tmp" --timeout "$RUN_TIMEOUT" \
+    && mv "$WORK/run_start.tmp" "$WORK/run_start.json" ) &
+  sudo python3 "$ROOT/faults/faults.py" --config "$CONFIG" --rank "$IDX" --n "$NV" \
+    --start-file "$WORK/run_start.json" --mesh "$OUT/mesh.json" --out "$OUT" \
+    > "$OUT/faults.log" 2>&1 &
+  FAULT_PID=$!
+  status besu_started true
+  set +e
+  "${LIB[@]}" fetch "$GEN" flags/run_done "$WORK/run_done" --timeout "$RUN_TIMEOUT"
+  rc=$?
+  set -e
+  status run_done "$([ $rc -eq 0 ] && echo true || echo false)"
+  sudo kill -TERM "$FAULT_PID" 2>/dev/null || true
+  kill -TERM "$RES_PID" 2>/dev/null || true
+  wait "$FAULT_PID" "$RES_PID" 2>/dev/null || true
+  curl -s "http://127.0.0.1:9545/metrics" | gzip > "$OUT/besu_metrics_final.prom.gz" || true
+  docker logs besu 2>&1 | gzip > "$OUT/besu.log.gz" || true
+  docker rm -f besu >/dev/null || true
+else
+  set +e
+  "$PY" "$HERE/driver.py" run --config "$CONFIG" 2>&1 | tee "$OUT/driver.log"
+  rc=${PIPESTATUS[0]}
+  set -e
+  status driver "$([ $rc -eq 0 ] && echo true || echo false)"
+  touch "$SHARE/flags/run_done"
+fi
+
+# --- 4. leave together: peers may still poll this node's flags for a few seconds
+"${LIB[@]}" barrier leave --timeout 600 || true
+sleep 15
+log "done"

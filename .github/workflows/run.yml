@@ -1,0 +1,95 @@
+# run -- one experimental run = one workflow run (notes/EXPERIMENT_PROTOCOL.md, step 3).
+# The config in configs/runs/ fixes n, load steps, pass rule and faults. Mesh of
+# n+1 runners (n validators + load generator) plus spares, GitHub only (D2a).
+# The `report` job evaluates validity gates and deletes the signalling branch.
+name: run
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "Run config file in configs/runs/ (without .json)"
+        required: true
+        default: "pilot_e1_n4"
+      besu_image:
+        description: "Besu image (protocol: pinned digest)"
+        default: "hyperledger/besu:24.12.0@sha256:3bc51efdbf9b335c20b94824028ea5c90bf572c79cef8f458cc2a4d80b603fa8"
+
+permissions:
+  contents: write          # signalling records on branch mesh-signal
+
+concurrency:
+  group: testbed
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      timeout: ${{ steps.plan.outputs.timeout }}
+      name: ${{ steps.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: python3 run/plan.py "configs/runs/${{ inputs.config }}.json" >> "$GITHUB_OUTPUT"
+
+  node:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      JOB_IDX: ${{ matrix.job }}
+      JOBS: ${{ strategy.job-total }}
+      CONFIG: configs/runs/${{ inputs.config }}.json
+      RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BESU_IMAGE: ${{ inputs.besu_image }}
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node
+        run: bash run/node.sh
+
+      - name: Upload job artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-job-${{ matrix.job }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 90
+
+  report:
+    needs: [plan, node]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: run-job-*
+          path: jobs
+
+      - name: Evaluate run
+        run: |
+          python3 run/report.py jobs report
+          cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete signalling branch
+        if: always()
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/mesh-signal" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run-report-${{ needs.plan.outputs.name }}
+          path: report/
+          retention-days: 90

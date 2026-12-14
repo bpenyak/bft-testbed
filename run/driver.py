@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Run driver on the load-generator node (rank = n).
+
+  senders  write the genesis alloc for the run's sender accounts
+  run      wait for the chain, publish the run start, execute the load steps,
+           evaluate every step online (M2-M3) and stop after `stop_after_fail`
+           failed steps; write steps.jsonl, submissions.csv.gz, run_summary.json
+Env: SHARE (HTTP-served directory), OUT (artifact directory).
+"""
+import argparse
+import csv
+import gzip
+import json
+import os
+import sys
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from analysis.tpsmax import summarize  # noqa: E402
+from load import loadgen  # noqa: E402
+from metrics.ledger_counter import BlockPoller, evaluate_step, rpc  # noqa: E402
+
+BALANCE = hex(10 ** 24)
+
+
+def log(msg):
+    print(f"[{time.strftime('%H:%M:%S', time.gmtime())} driver] {msg}", flush=True)
+
+
+def atomic_json(path, obj):
+    with open(path + ".tmp", "w") as f:
+        json.dump(obj, f)
+    os.replace(path + ".tmp", path)
+
+
+def load_cfg(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def expand_steps(load):
+    s = load["steps"]
+    if isinstance(s, list):
+        return s
+    out, lam = [], s["start"]
+    while lam <= s["max"]:
+        out.append(lam)
+        lam += s["step"]
+    return out
+
+
+def faulty_ranks(cfg):
+    return sorted({r for f in cfg.get("faults", []) for r in f.get("ranks", [])})
+
+
+def cmd_senders(a):
+    cfg = load_cfg(a.config)
+    keys = loadgen.sender_keys(cfg["seed"], cfg["load"]["senders"])
+    alloc = {addr: {"balance": BALANCE} for addr in loadgen.addresses(keys)}
+    with open(a.out, "w") as f:
+        json.dump(alloc, f)
+    log(f"{len(alloc)} sender accounts in genesis alloc")
+
+
+class CpuSampler(threading.Thread):
+    """System CPU utilisation of this machine, sampled every second (gate V3)."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.samples, self._halt = [], threading.Event()
+
+    @staticmethod
+    def _read():
+        with open("/proc/stat") as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+        idle = v[3] + v[4]
+        return sum(v), idle
+
+    def run(self):
+        prev = self._read()
+        while not self._halt.wait(1.0):
+            cur = self._read()
+            dt, di = cur[0] - prev[0], cur[1] - prev[1]
+            self.samples.append((time.time(), 1 - di / dt if dt else 0.0))
+            prev = cur
+
+    def mean(self, t0, t1):
+        xs = [u for t, u in self.samples if t0 <= t <= t1]
+        return sum(xs) / len(xs) if xs else None
+
+
+def wait_for_chain(endpoints, n, timeout=600):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            heights = [int(rpc(u, "eth_blockNumber"), 16) for u in endpoints]
+            peers = [int(rpc(u, "net_peerCount"), 16) for u in endpoints]
+            if min(heights) >= 3 and min(peers) >= n - 1:
+                return heights, peers
+        except Exception:
+            pass
+        time.sleep(2)
+    raise SystemExit("chain did not start: not all validators produce blocks with full peering")
+
+
+def write_submissions(rows, poller, lam, step_idx, writer):
+    for r in rows:
+        r["block"] = poller.tx_block.get(r["hash"]) if r["ok"] else None
+        writer.writerow([step_idx, lam, f"{r['t_sched']:.6f}", f"{r['t_send']:.6f}",
+                         "" if r["t_resp"] is None else f"{r['t_resp']:.6f}", int(r["ok"]),
+                         r["v"], "" if r["block"] is None else r["block"], r["err"]])
+
+
+def cmd_run(a):
+    cfg = load_cfg(a.config)
+    out, share = os.environ["OUT"], os.environ["SHARE"]
+    with open(os.path.join(share, "peers.json")) as f:
+        peers = {int(k): v for k, v in json.load(f).items()}
+    n, load, rule = cfg["n"], cfg["load"], cfg["pass_rule"]
+    endpoints_all = [f"http://{peers[r]}:8545" for r in range(n)]
+    excluded = faulty_ranks(cfg) if load.get("exclude_faulty_endpoints") else []
+    targets = [r for r in range(n) if r not in excluded]
+    endpoints = [endpoints_all[r] for r in targets]
+
+    keys = loadgen.sender_keys(cfg["seed"], load["senders"])
+    senders = [{"key": k, "endpoint": i % len(endpoints), "nonce": 0, "retired": False}
+               for i, k in enumerate(keys)]
+
+    heights, npeers = wait_for_chain(endpoints_all, n)
+    log(f"chain up: heights {heights}, peers {npeers}")
+    observer = endpoints_all[cfg.get("observer_rank", 0)]
+    poller = BlockPoller(observer, os.path.join(out, "blocks.jsonl"))
+    poller.start()
+    cpu = CpuSampler()
+    cpu.start()
+
+    t0 = time.time() + 5
+    atomic_json(os.path.join(share, "run_start.json"), {"t0": t0, "config": cfg.get("name")})
+    log(f"run start t0={t0:.3f}")
+    time.sleep(max(0.0, t0 - time.time()))
+
+    period = cfg["besu"]["block_period_s"]
+    window_s = load["window_blocks"] * period
+    steps_path = os.path.join(out, "steps.jsonl")
+    sub_file = gzip.open(os.path.join(out, "submissions.csv.gz"), "wt", newline="")
+    sub_writer = csv.writer(sub_file)
+    sub_writer.writerow(["step", "lambda", "t_sched", "t_send", "t_resp", "ok", "endpoint",
+                         "block", "err"])
+    tmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "load")
+    os.makedirs(tmp, exist_ok=True)
+    evaluated, fails = [], 0
+    for j, lam in enumerate(expand_steps(load)):
+        head_before = poller.head()
+        log(f"step {j}: lambda={lam}")
+        t_step, paths = loadgen.run_step(lam, load["warmup_s"] + window_s, senders, endpoints,
+                                         tmp, f"s{j}", load["processes"], cfg["seed"],
+                                         load.get("max_inflight", 4000))
+        window = (t_step + load["warmup_s"], t_step + load["warmup_s"] + window_s)
+        time.sleep(load["transition_s"])                 # drain before the next step
+        rows = loadgen.read_submissions(paths)
+        with poller.lock:
+            blocks = list(poller.blocks.values())
+        write_submissions(rows, poller, lam, j, sub_writer)
+        ev = evaluate_step(lam, window, blocks, rows, rule)
+        lags = sorted(r["t_send"] - r["t_sched"] for r in rows if not r["gen_drop"])
+        ev["step"] = j
+        ev["generator_lag_p99_s"] = lags[int(0.99 * (len(lags) - 1))] if lags else None
+        ev["generator_cpu"] = cpu.mean(*window)
+        ev["senders_retired"] = sum(1 for s in senders if s["retired"])
+        ev["generator_ok"] = (ev["gen_drops"] == 0
+                              and (ev["generator_cpu"] or 0) < load.get("generator_cpu_max", 0.5)
+                              and (ev["generator_lag_p99_s"] or 0) < load.get("generator_lag_max_s", 0.05))
+        evaluated.append(ev)
+        with open(steps_path, "a") as f:
+            f.write(json.dumps(ev) + "\n")
+        log(f"step {j}: committed={ev['committed_tps']} p95={ev['latency_p95_s']} "
+            f"reject={ev['reject_share']} pass={ev['pass']} gen_ok={ev['generator_ok']}")
+        for p in paths:
+            os.remove(p)
+        poller.prune_before(head_before)
+        if not ev["pass"]:
+            fails += 1
+            if fails >= load.get("stop_after_fail", 1):
+                break
+        if ev["senders_retired"] > 0.5 * len(senders):
+            log("more than half of the senders retired: stopping")
+            break
+
+    sub_file.close()
+    gen_ok = all(e["generator_ok"] for e in evaluated if e["pass"])
+    summary = summarize(evaluated, gen_ok)
+    summary.update({"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": n,
+                    "seed": cfg["seed"], "t0": t0, "t_end": time.time(),
+                    "excluded_endpoints": excluded, "poller_errors": poller.errors})
+    with open(os.path.join(out, "run_summary.json"), "w") as f:
+        json.dump(summary, f, indent=2)
+    log(f"summary: {json.dumps(summary)}")
+    tail = cfg.get("tail_s", 10)
+    time.sleep(tail)                                  # observe recovery after the last step
+    poller.stop()
+    open(os.path.join(share, "flags", "run_done"), "w").close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("senders"); p.add_argument("--config", required=True)
+    p.add_argument("--out", required=True); p.set_defaults(fn=cmd_senders)
+    p = sub.add_parser("run"); p.add_argument("--config", required=True)
+    p.set_defaults(fn=cmd_run)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

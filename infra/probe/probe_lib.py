@@ -159,16 +159,25 @@ def read_addresses(collected, n):
     return addrs
 
 
+def validator_count(a):
+    """Validators are ranks 0..k-1; further mesh nodes (load generator) are not."""
+    return a.validators if a.validators else int(env("N"))
+
+
 def cmd_validators(a):
     """Coordinator: validator list for `besu rlp encode --type=QBFT_EXTRA_DATA`."""
     with open(a.out, "w") as f:
-        json.dump(read_addresses(a.collected, int(env("N"))), f)
+        json.dump(read_addresses(a.collected, validator_count(a)), f)
 
 
 def cmd_genesis(a):
-    """Coordinator (node 0): build QBFT genesis and static-nodes from node shares."""
-    share, n = env("SHARE"), int(env("N"))
+    """Coordinator: build QBFT genesis and static-nodes from node shares."""
+    share, n = env("SHARE"), validator_count(a)
     peers = load_peers()
+    alloc = {}
+    if a.alloc:
+        with open(a.alloc) as f:
+            alloc = json.load(f)
     addrs = read_addresses(a.collected, n)
     enodes = []
     for i in range(n):
@@ -195,7 +204,7 @@ def cmd_genesis(a):
         "difficulty": "0x1",
         "mixHash": "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
         "coinbase": "0x0000000000000000000000000000000000000000",
-        "alloc": {},
+        "alloc": alloc,
         "extraData": extra if extra.startswith("0x") else "0x" + extra,
     }
     with open(os.path.join(share, "genesis.json"), "w") as f:
@@ -265,9 +274,11 @@ def main():
     p = sub.add_parser("env-info"); p.set_defaults(fn=cmd_env_info)
     p = sub.add_parser("fault-probe"); p.set_defaults(fn=cmd_fault_probe)
     p = sub.add_parser("validators"); p.add_argument("--collected", required=True)
-    p.add_argument("--out", required=True); p.set_defaults(fn=cmd_validators)
+    p.add_argument("--out", required=True); p.add_argument("--validators", type=int)
+    p.set_defaults(fn=cmd_validators)
     p = sub.add_parser("genesis"); p.add_argument("--collected", required=True)
-    p.add_argument("--extra-data", required=True)
+    p.add_argument("--extra-data", required=True); p.add_argument("--validators", type=int)
+    p.add_argument("--alloc", help="JSON {address: {balance}} for pre-funded senders")
     p.add_argument("--block-period", type=int, default=2)
     p.add_argument("--request-timeout", type=int, default=10)
     p.set_defaults(fn=cmd_genesis)
