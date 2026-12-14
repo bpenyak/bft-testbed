@@ -1,6 +1,8 @@
 # E0_probe -- step 2 reconnaissance (notes/EXPERIMENT_PROTOCOL.md, 4a; notes/PROBE_RUNBOOK.md).
-# Three runners join the tailnet, measure paths/RTT/bandwidth, check netem, and
-# run a 3-validator Besu QBFT network. The `report` job evaluates gates G1-G4.
+# GitHub-only network (decision D2a): runners exchange addresses through branch
+# `mesh-signal`, build a WireGuard mesh, and equalise RTT with netem. One spare job
+# replaces a runner that is not eligible (non-Azure or endpoint-dependent NAT).
+# The `report` job evaluates gates G1-G4 and deletes the signalling branch.
 name: e0-probe
 
 on:
@@ -12,9 +14,12 @@ on:
       min_blocks:
         description: "Blocks each node must reach (gate G3)"
         default: "30"
+      target_rtt_ms:
+        description: "Equalised RTT for every pair, ms (D2a)"
+        default: "80"
 
 permissions:
-  contents: read
+  contents: write          # signalling records on branch mesh-signal
 
 concurrency:
   group: testbed
@@ -27,33 +32,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        idx: [0, 1, 2]
+        job: [0, 1, 2, 3]  # 3 validators + 1 spare
     env:
-      N: ${{ strategy.job-total }}
-      IDX: ${{ matrix.idx }}
-      RUN_TAG: bft-${{ github.run_id }}-${{ github.run_attempt }}
+      JOB_IDX: ${{ matrix.job }}
+      JOBS: ${{ strategy.job-total }}
+      NEED: "3"
+      TARGET_RTT_MS: ${{ inputs.target_rtt_ms }}
+      RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BESU_IMAGE: ${{ inputs.besu_image }}
       MIN_BLOCKS: ${{ inputs.min_blocks }}
       OUT: ${{ github.workspace }}/out
     steps:
       - uses: actions/checkout@v4
 
-      - name: Join tailnet
-        uses: tailscale/github-action@v3
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:bft
-          hostname: bft-${{ github.run_id }}-${{ github.run_attempt }}-n${{ matrix.idx }}
-
       - name: Probe
         run: bash infra/probe/node.sh
 
-      - name: Upload node artifact
+      - name: Upload job artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: probe-node-${{ matrix.idx }}
+          name: probe-job-${{ matrix.job }}
           path: out/
           if-no-files-found: warn
           retention-days: 90
@@ -62,18 +62,24 @@ jobs:
     needs: node
     if: always()
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: probe-node-*
-          path: nodes
+          pattern: probe-job-*
+          path: jobs
 
       - name: Evaluate gates
         run: |
-          python3 infra/probe/make_report.py nodes report
+          python3 infra/probe/make_report.py jobs report
           cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete signalling branch
+        if: always()
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/mesh-signal" || true
 
       - uses: actions/upload-artifact@v4
         with:

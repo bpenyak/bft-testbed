@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# E0_probe: one node of the step-2 reconnaissance (notes/EXPERIMENT_PROTOCOL.md, 4a).
-# Runs on a GitHub-hosted runner already joined to the tailnet.
-# Env: N, IDX, RUN_TAG, BESU_IMAGE, OUT, MIN_BLOCKS (default 30).
+# E0_probe: one runner of the step-2 reconnaissance (notes/EXPERIMENT_PROTOCOL.md, 4a).
+# Network: infra/net/mesh.py (WireGuard mesh, repo signalling, RTT equalisation; D2a).
+# Env: JOB_IDX, JOBS, NEED, TARGET_RTT_MS, BESU_IMAGE, OUT, MIN_BLOCKS (default 30)
+#      + GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, RUN_KEY for signalling.
 # Writes only public material to $OUT (uploaded as a public artifact).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 LIB=(python3 "$HERE/probe_lib.py")
-: "${N:?}" "${IDX:?}" "${RUN_TAG:?}" "${BESU_IMAGE:?}" "${OUT:?}"
+MESH=(python3 "$HERE/../net/mesh.py")
+: "${JOB_IDX:?}" "${JOBS:?}" "${NEED:?}" "${TARGET_RTT_MS:?}" "${BESU_IMAGE:?}" "${OUT:?}"
 MIN_BLOCKS=${MIN_BLOCKS:-30}
 export SHARE="${RUNNER_TEMP:-/tmp}/share"
 DATA="${RUNNER_TEMP:-/tmp}/besu-data"
@@ -15,64 +17,62 @@ WORK="${RUNNER_TEMP:-/tmp}/work"
 mkdir -p "$OUT" "$SHARE/flags" "$DATA" "$WORK"
 chmod 777 "$DATA" "$WORK"
 
-log() { echo "[$(date -u +%H:%M:%S) n$IDX] $*"; }
+log() { echo "[$(date -u +%H:%M:%S) j$JOB_IDX] $*"; }
 status() { echo "{\"stage\": \"$1\", \"ok\": $2}" >> "$OUT/stages.jsonl"; }
 besu() { docker run --rm -v "$DATA:/data" -v "$WORK:/work" "$BESU_IMAGE" "$@"; }
 
-# --- 0. tools and environment (before the barrier, so slow installs do not stall peers)
+# --- 0. tools and environment
 log "installing tools"
 sudo apt-get update -qq >/dev/null
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq iperf3 faketime nftables >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard-tools iperf3 faketime nftables >/dev/null
 docker pull -q "$BESU_IMAGE" >/dev/null
 docker image inspect --format '{{json .RepoDigests}}' "$BESU_IMAGE" > "$OUT/besu_image_digest.json"
 "${LIB[@]}" env-info > "$OUT/env.json"
 
-# Node key is created inside the node and never leaves it; only address and public key are shared.
-besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
-besu --data-path=/data public-key export-address --to=/data/address >/dev/null
-cp "$DATA/key.pub" "$DATA/address" "$SHARE/"
-
-# --- 1. tailnet barrier
-log "waiting for $N nodes in the tailnet ($RUN_TAG)"
-"${LIB[@]}" peers --timeout 1200
-cp "$SHARE/peers.json" "$OUT/peers.json"
-TSIP=$("${LIB[@]}" ip)
-python3 -m http.server "8000" --bind "$TSIP" --directory "$SHARE" >/dev/null 2>&1 &
+# --- 1. mesh: select NEED eligible runners out of JOBS, WireGuard, baseline RTT
+set +e
+"${MESH[@]}" up --need "$NEED"
+rc=$?
+set -e
+if [ "$rc" -eq 3 ]; then
+  log "spare runner, not selected"
+  status selected false
+  exit 0
+elif [ "$rc" -ne 0 ]; then
+  status mesh false
+  exit 1
+fi
+export IDX N="$NEED"
+IDX=$(cat "$OUT/rank")
+WGIP=$("${LIB[@]}" ip)
+python3 -m http.server 8000 --bind "$WGIP" --directory "$SHARE" >/dev/null 2>&1 &
 "${LIB[@]}" barrier http_up
-status tailnet true
+status mesh true
 
-# --- 2. network: iperf3 in N-1 slots (each slot is a permutation: one client per server)
-iperf3 -s -D -B "$TSIP" -p 5201
+# --- 2. bandwidth on the raw tunnel (N-1 slots, one client per server per slot)
+iperf3 -s -D -B "$WGIP" -p 5201
 "${LIB[@]}" barrier iperf_ready
 for k in $(seq 1 $((N - 1))); do
   peer=$(( (IDX + k) % N ))
   "${LIB[@]}" barrier "iperf_s$k"
-  iperf3 -c "$("${LIB[@]}" ip "$peer")" -B "$TSIP" -p 5201 -t 5 -J > "$OUT/iperf_to_n$peer.json" || true
+  iperf3 -c "$("${LIB[@]}" ip "$peer")" -B "$WGIP" -p 5201 -t 5 -J > "$OUT/iperf_to_n$peer.json" || true
 done
 "${LIB[@]}" barrier iperf_done
 
-for peer in $(seq 0 $((N - 1))); do
-  [ "$peer" -eq "$IDX" ] && continue
-  ip=$("${LIB[@]}" ip "$peer")
-  tailscale ping -c 15 "$ip" > "$OUT/tsping_n$peer.txt" 2>&1 || true
-  ping -c 20 -i 0.2 "$ip" > "$OUT/ping_n$peer.txt" 2>&1 || true
-done
-tailscale status --json > "$OUT/ts_status.json"
+# --- 3. RTT equalisation (netem per peer on wg0) and verification -- gate G2
+"${LIB[@]}" barrier baseline_done
+"${MESH[@]}" equalize --target-rtt "$TARGET_RTT_MS"
+"${LIB[@]}" barrier equalized
+"${MESH[@]}" verify --target-rtt "$TARGET_RTT_MS" --tolerance 5
+sudo wg show wg0 latest-handshakes > "$OUT/wg_handshakes.txt" || true
+"${LIB[@]}" fault-probe > "$OUT/faults.json" || true
 "${LIB[@]}" barrier net_done
 status network true
 
-# --- 3. fault tooling (D4 level 1); netem on tailscale0 runs in an exclusive slot per node
-for j in $(seq 0 $((N - 1))); do
-  "${LIB[@]}" barrier "fault_slot$j"
-  if [ "$j" -eq "$IDX" ]; then
-    peer=$(( (IDX + 1) % N ))
-    "${LIB[@]}" fault-probe --peer-ip "$("${LIB[@]}" ip "$peer")" --delay-ms 50 > "$OUT/faults.json" || true
-  fi
-done
-"${LIB[@]}" barrier faults_done
-status faults true
-
-# --- 4. Besu QBFT network of N validators
+# --- 4. Besu QBFT network of N validators over wg0
+besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
+besu --data-path=/data public-key export-address --to=/data/address >/dev/null
+cp "$DATA/key.pub" "$DATA/address" "$SHARE/"
 "${LIB[@]}" barrier keys_ready
 if [ "$IDX" -eq 0 ]; then
   for i in $(seq 0 $((N - 1))); do
@@ -95,7 +95,7 @@ cp "$DATA/static-nodes.json" "$OUT/static-nodes.json"
 log "starting Besu"
 docker run -d --name besu --network host -v "$DATA:/data" "$BESU_IMAGE" \
   --data-path=/data --genesis-file=/data/genesis.json \
-  --p2p-host="$TSIP" --p2p-interface="$TSIP" --p2p-port=30303 \
+  --p2p-host="$WGIP" --p2p-interface="$WGIP" --p2p-port=30303 \
   --discovery-enabled=false \
   --rpc-http-enabled --rpc-http-host=127.0.0.1 --rpc-http-port=8545 \
   --rpc-http-api=ETH,NET,QBFT,ADMIN --host-allowlist=localhost,127.0.0.1 \

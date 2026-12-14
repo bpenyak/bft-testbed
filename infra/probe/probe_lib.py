@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """E0_probe helpers: one subcommand per call from node.sh.
 
-Environment: N, IDX, RUN_TAG, SHARE, OUT. Every node serves $SHARE over HTTP on
-its tailnet address (port 8000); only public material is placed there (node
-addresses, public keys, genesis, barrier flags). Private keys never leave the node.
+Environment: N, IDX, SHARE, OUT. $SHARE/peers.json (rank -> WireGuard address) is
+written by infra/net/mesh.py. Every node serves $SHARE over HTTP on its WireGuard
+address (port 8000); only public material is placed there (node addresses, public
+keys, genesis, barrier flags). Private keys never leave the node.
 """
 import argparse
 import json
@@ -43,28 +44,6 @@ def run(cmd, check=False, timeout=60):
     return p.returncode, p.stdout, p.stderr
 
 
-def ipv4(addrs):
-    for a in addrs or []:
-        if ":" not in a:
-            return a
-    return None
-
-
-def ts_status():
-    return json.loads(subprocess.check_output(["tailscale", "status", "--json"], text=True))
-
-
-def node_index(peer, tag):
-    """Index from a hostname like '<tag>-n2'; checks HostName and the DNS name."""
-    prefix = f"{tag}-n".lower()
-    names = [peer.get("HostName", ""), (peer.get("DNSName") or "").split(".")[0]]
-    for name in names:
-        name = name.lower()
-        if name.startswith(prefix) and name[len(prefix):].isdigit():
-            return int(name[len(prefix):])
-    return None
-
-
 def peers_path():
     return os.path.join(env("SHARE"), "peers.json")
 
@@ -80,30 +59,6 @@ def http_get(ip, path, timeout=5):
 
 
 # ------------------------------------------------------------------ subcommands
-
-def cmd_peers(a):
-    """Wait until all N nodes of this run are online in the tailnet."""
-    tag, n = env("RUN_TAG"), int(env("N"))
-    deadline = time.time() + a.timeout
-    while True:
-        st = ts_status()
-        found = {}
-        me = node_index(st["Self"], tag)
-        if me is not None:
-            found[me] = ipv4(st["Self"]["TailscaleIPs"])
-        for p in (st.get("Peer") or {}).values():
-            i = node_index(p, tag)
-            if i is not None and p.get("Online", True):
-                found[i] = ipv4(p.get("TailscaleIPs"))
-        if len(found) == n and all(found.values()):
-            with open(peers_path(), "w") as f:
-                json.dump({str(k): v for k, v in sorted(found.items())}, f)
-            log(f"all {n} nodes online: {found}")
-            return
-        if time.time() > deadline:
-            sys.exit(f"peers: timeout, found {sorted(found)} of {n}")
-        time.sleep(5)
-
 
 def cmd_ip(a):
     peers = load_peers()
@@ -165,8 +120,7 @@ def cmd_env_info(a):
     except Exception:
         pass
     info = {
-        "idx": int(env("IDX")),
-        "run_tag": env("RUN_TAG"),
+        "job": os.environ.get("JOB_IDX"),
         "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cpu_model": lscpu.get("Model name"),
         "cpus": os.cpu_count(),
@@ -175,7 +129,7 @@ def cmd_env_info(a):
         "kernel": platform.release(),
         "os": text(["bash", "-c", ". /etc/os-release && echo $PRETTY_NAME"]),
         "docker": text(["docker", "version", "--format", "{{.Server.Version}}"]),
-        "tailscale": text(["tailscale", "version"]).splitlines()[:1],
+        "wireguard": text(["wg", "--version"]),
         "ntp_synchronized": text(["timedatectl", "show", "-p", "NTPSynchronized", "--value"]),
         "runner_name": os.environ.get("RUNNER_NAME"),
         "image_os": os.environ.get("ImageOS"),
@@ -184,32 +138,10 @@ def cmd_env_info(a):
     json.dump(info, sys.stdout, indent=2)
 
 
-def ping_rtt(ip, count=10):
-    code, out, _ = run(["ping", "-c", str(count), "-i", "0.2", "-q", ip], timeout=60)
-    m = re.search(r"= ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms", out)
-    if code != 0 or not m:
-        return None
-    return {"min": float(m.group(1)), "avg": float(m.group(2)),
-            "max": float(m.group(3)), "mdev": float(m.group(4))}
-
-
 def cmd_fault_probe(a):
-    """Check level-1 fault tooling (D4) on this runner. Applies netem to tailscale0
-    for a few seconds, so node.sh runs it in an exclusive barrier slot."""
-    res = {"peer_ip": a.peer_ip}
-    res["modprobe_sch_netem"] = run(["sudo", "modprobe", "sch_netem"])[0] == 0
-    res["rtt_before"] = ping_rtt(a.peer_ip)
-    add = run(["sudo", "tc", "qdisc", "add", "dev", "tailscale0", "root",
-               "netem", "delay", f"{a.delay_ms}ms"])
-    res["netem_add_rc"], res["netem_add_err"] = add[0], add[2].strip()
-    res["rtt_with_netem"] = ping_rtt(a.peer_ip) if add[0] == 0 else None
-    run(["sudo", "tc", "qdisc", "del", "dev", "tailscale0", "root"])
-    res["rtt_after"] = ping_rtt(a.peer_ip)
-    if res["rtt_before"] and res["rtt_with_netem"]:
-        res["netem_added_ms"] = round(res["rtt_with_netem"]["avg"] - res["rtt_before"]["avg"], 2)
-    else:
-        res["netem_added_ms"] = None
-    res["netem_delay_requested_ms"] = a.delay_ms
+    """Level-1 fault tooling (D4) besides netem; netem itself is exercised by the
+    RTT equalisation in infra/net/mesh.py (gate G2)."""
+    res = {}
     res["iptables"] = run(["sudo", "iptables", "-L", "-n"])[0] == 0
     res["nft"] = run(["sudo", "nft", "list", "ruleset"])[0] == 0
     res["faketime"] = run(["bash", "-c", "command -v faketime"])[0] == 0
@@ -323,8 +255,6 @@ def cmd_besu_wait(a):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("peers"); p.add_argument("--timeout", type=int, default=1200)
-    p.set_defaults(fn=cmd_peers)
     p = sub.add_parser("ip"); p.add_argument("idx", type=int, nargs="?")
     p.set_defaults(fn=cmd_ip)
     p = sub.add_parser("barrier"); p.add_argument("name")
@@ -333,8 +263,7 @@ def main():
     p.add_argument("out"); p.add_argument("--timeout", type=int, default=900)
     p.set_defaults(fn=cmd_fetch)
     p = sub.add_parser("env-info"); p.set_defaults(fn=cmd_env_info)
-    p = sub.add_parser("fault-probe"); p.add_argument("--peer-ip", required=True)
-    p.add_argument("--delay-ms", type=int, default=50); p.set_defaults(fn=cmd_fault_probe)
+    p = sub.add_parser("fault-probe"); p.set_defaults(fn=cmd_fault_probe)
     p = sub.add_parser("validators"); p.add_argument("--collected", required=True)
     p.add_argument("--out", required=True); p.set_defaults(fn=cmd_validators)
     p = sub.add_parser("genesis"); p.add_argument("--collected", required=True)
