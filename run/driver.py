@@ -151,6 +151,17 @@ def cmd_run(a):
     tmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "load")
     os.makedirs(tmp, exist_ok=True)
     evaluated, fails = [], 0
+    pw = load.get("prewarm")
+    if pw:
+        # A cold JVM imports large blocks slowly and a high first step snowballs into
+        # ever larger blocks; warm Besu up at moderate load first (not evaluated).
+        log(f"prewarm: lambda={pw['lambda']} for {pw['duration_s']} s")
+        _, paths = loadgen.run_step(pw["lambda"], pw["duration_s"], senders, endpoints, tmp,
+                                    "prewarm", load["processes"], cfg["seed"],
+                                    load.get("max_inflight", 4000))
+        for p in paths:
+            os.remove(p)
+        time.sleep(load["transition_s"])
     for j, lam in enumerate(expand_steps(load)):
         head_before = poller.head()
         log(f"step {j}: lambda={lam}")

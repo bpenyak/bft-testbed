@@ -1,7 +1,7 @@
 {
   "name": "pilot_e1_n4_range",
   "experiment": "pilot",
-  "purpose": "step 3: find the TPSmax(4) range (pilot_e1_n4 passed all steps up to 2200)",
+  "purpose": "step 3: find the TPSmax(4) range (pilot_e1_n4 passed all steps up to 2200; a cold start at 2000 snowballed, hence prewarm)",
   "n": 4,
   "spares": 2,
   "seed": 20270303,
@@ -15,7 +15,8 @@
   "load": {
     "senders": 6000,
     "processes": 3,
-    "steps": [2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000],
+    "prewarm": {"lambda": 500, "duration_s": 90},
+    "steps": {"start": 1000, "step": 500, "max": 8000},
     "warmup_s": 20,
     "window_blocks": 15,
     "transition_s": 15,
