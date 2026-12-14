@@ -110,8 +110,13 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     t0, t1 = window
     tps, nblocks = committed_tps(blocks, t0, t1)
     t_seen = {b["number"]: b["t_seen"] for b in blocks}
-    sent = [s for s in submissions if t0 <= s["t_send"] <= t1]
+    sent = [s for s in submissions if t0 <= s["t_send"] <= t1 and not s.get("gen_drop")]
     rejected = [s for s in sent if not s["ok"]]
+    # Explicit JSON-RPC errors are admission limits (`reject`); timeouts and broken
+    # connections mean the node is overloaded, which is a capacity failure.
+    transport = [s for s in rejected if s.get("transport")]
+    explicit_share = (len(rejected) - len(transport)) / len(sent) if sent else None
+    transport_share = len(transport) / len(sent) if sent else None
     lat = []
     for s in sent:
         if not s["ok"]:
@@ -127,7 +132,8 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     sigma = math.sqrt(lam / (t1 - t0))
     ok_committed = tps is not None and tps >= rule["committed_ratio_min"] * offered
     ok_latency = p95 is not None and p95 <= rule["p95_latency_max_s"]
-    ok_reject = reject_share is not None and reject_share <= rule["reject_share_max"]
+    ok_reject = explicit_share is not None and explicit_share <= rule["reject_share_max"]
+    ok_transport = transport_share is not None and transport_share <= rule["reject_share_max"]
     mid = (t0 + t1) / 2
     accepted = [s for s in sent if s["ok"]]
     p95_first = percentile([x for s, x in zip(accepted, lat) if s["t_send"] <= mid], 0.95)
@@ -138,7 +144,7 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     # committed / stationarity criteria; the cause is then `capacity`.
     if not ok_reject:
         reason_cap = "reject"
-    elif not (ok_committed and ok_stationary):
+    elif not (ok_committed and ok_stationary and ok_transport):
         reason_cap = "capacity"
     else:
         reason_cap = None
@@ -154,7 +160,8 @@ def evaluate_step(lam, window, blocks, submissions, rule):
         "offered_tps": offered, "committed_ratio": tps / offered if tps and offered else None,
         "offered_within_4sigma": abs(offered - lam) <= 4 * sigma,
         "sent": len(sent), "rejected": len(rejected), "reject_share": reject_share,
-        "gen_drops": sum(1 for s in sent if s.get("gen_drop")),
+        "reject_explicit_share": explicit_share, "transport_fail_share": transport_share,
+        "gen_drops": sum(1 for s in submissions if t0 <= s["t_send"] <= t1 and s.get("gen_drop")),
         "latency_p50_s": percentile(lat, 0.5), "latency_p95_s": p95,
         "not_included": sum(1 for x in lat if x == math.inf),
         "max_gas_fraction": max((b["gas_used"] / b["gas_limit"] for b in win_blocks if b["gas_limit"]),

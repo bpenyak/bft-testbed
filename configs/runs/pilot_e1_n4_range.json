@@ -15,7 +15,7 @@
     "senders": 6000,
     "processes": 3,
     "prewarm": {"lambda": 500, "duration_s": 90},
-    "steps": {"start": 1000, "step": 500, "max": 6000},
+    "steps": {"start": 2000, "step": 250, "max": 5000},
     "warmup_s": 20,
     "window_blocks": 15,
     "transition_s": 15,

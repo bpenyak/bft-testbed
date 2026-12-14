@@ -80,9 +80,9 @@ async def _send_stream(rate, t_start, t_end, senders, queue, endpoints, rng, max
                 reply = await r.json(content_type=None)
             rec["ok"] = "result" in reply
             if not rec["ok"]:
-                rec["err"] = str(reply.get("error", {}).get("message", "error"))[:80]
+                rec["err"] = "rpc:" + str(reply.get("error", {}).get("message", "error"))[:76]
         except Exception as exc:
-            rec["err"] = type(exc).__name__ or "error"
+            rec["err"] = "net:" + (type(exc).__name__ or "error")
         finally:
             inflight -= 1
             rec["t_resp"] = time.time()
@@ -197,6 +197,6 @@ def read_submissions(paths):
                 rows.append({"t_sched": float(r["t_sched"]), "t_send": float(r["t_send"]),
                              "t_resp": float(r["t_resp"]) if r["t_resp"] else None,
                              "ok": r["ok"] == "1", "v": int(r["v"]), "hash": r["hash"],
-                             "err": r["err"],
+                             "err": r["err"], "transport": r["err"].startswith("net:"),
                              "gen_drop": r["err"] in ("gen_drop", "gen_exhausted")})
     return rows
