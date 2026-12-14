@@ -6,18 +6,22 @@
 # Freeze after E0 (protocol v1.0); later changes go to the protocol change log.
 
 defaults:
-  besu_image: "hyperledger/besu:24.12.0"   # probe baseline; pin @sha256 from E0_probe report (D7)
+  # E0_probe baseline (run 49295596218); D7 may still change the version.
+  besu_image: "hyperledger/besu:24.12.0@sha256:3bc51efdbf9b335c20b94824028ea5c90bf572c79cef8f458cc2a4d80b603fa8"
   consensus: qbft
   block_period_seconds: 2
   request_timeout_seconds: 10
   gas_limit: "0x1fffffffffffff"     # B_max/P must not bind (M4)
   validators_per_vm: 1               # never > 1 (M4, lesson P1)
-  platform:                          # D2 (notes/ROADMAP.md)
-    kind: github_actions             # one account, public repo, one runner per role
-    runner: ubuntu-latest            # standard runner, 4 vCPU / 16 GB (public repo)
-    overlay: tailscale               # ephemeral tagged nodes
-    require_direct_paths: true       # V1: reject runs with DERP-relayed pairs
-    record: [lscpu, ping_matrix, iperf3_matrix]
+  platform:                          # D2, D2a (notes/DECISIONS.md)
+    kind: github_actions             # account bpenyak, public repo bpenyak/bft-testbed
+    runner: ubuntu-latest            # standard runner, 4 vCPU / 16 GB, Azure
+    overlay: wireguard_mesh          # infra/net/mesh.py: STUN + repo signalling, no third party
+    eligible: [azure, endpoint_independent_nat]   # others become spares
+    spare_jobs: 2                    # raise up to the 20-job limit if needed
+    target_rtt_ms: 80                # every pair equalised with netem on wg0 (V1)
+    rtt_tolerance_ms: 5
+    record: [lscpu, rtt_before_after, iperf3_matrix]
   max_parallel_jobs: 20              # GitHub Free concurrency limit
   load:
     model: open_poisson
@@ -40,10 +44,11 @@ experiments:
 
   E0_probe:
     tier: core
-    purpose: "step 2: tailnet direct paths, RTT/bandwidth, sch_netem, Besu QBFT n=3"
-    replicates: 1                    # repeat up to 3 if a gate fails transiently
+    purpose: "step 2: GitHub-only mesh, RTT equalisation, bandwidth, Besu QBFT n=3"
+    status: "PASS 2026-12-14, run 49295596218"
+    replicates: 1
     grid: {n: [3]}
-    gates: {all_direct: true, netem_delay_ms: 50, netem_tolerance_ms: 10, min_blocks: 30}
+    gates: {full_mesh: true, target_rtt_ms: 80, rtt_tolerance_ms: 5, min_blocks: 30}
     tool: .github/workflows/e0_probe.yml
 
   E0:
@@ -127,17 +132,11 @@ experiments:
 
   E8:
     tier: optional
-    purpose: "WAN sensitivity"
+    purpose: "RTT sensitivity (below 80 ms not reachable on scattered runners, D2a)"
     replicates: 3
     grid:
       n: [4, 10]
-      rtt_ms: [0, 25, 50, 100]
-
-  E1_cross:
-    tier: optional
-    purpose: "second environment (department lab / credits)"
-    replicates: 5
-    grid: {n: [4, 10]}
+      target_rtt_ms: [80, 120, 160]
 
 # E3 (held-out n=10 from n<=8), E6 (detector from E5 data) and the forecast for
 # n_t = 60 need no new runs -- analysis/ only.

@@ -12,8 +12,11 @@
 
 | Тека / файл | Призначення | Основа |
 |---|---|---|
-| `.github/workflows/e0_probe.yml` | **Готово.** Крок 2: 3 ранери + Tailscale, `direct`/RTT/iperf3, `sch_netem`, Besu QBFT \(n=3\); завдання `report` рахує ворота G1–G4 | новий |
-| `infra/probe/` | **Готово.** `node.sh` (сценарій вузла з бар'єрами через HTTP у tailnet), `probe_lib.py` (бар'єри, genesis, перевірки), `make_report.py` (звіт) | новий |
+| `.github/workflows/e0_probe.yml` | **Готово, PASS.** Крок 2: 3 ранери + запасний, сітка WireGuard, RTT до/після вирівнювання, iperf3, Besu QBFT \(n=3\); завдання `report` рахує ворота G1–G4 і видаляє гілку `mesh-signal` | новий |
+| `.github/workflows/nat_check.yml` | **Готово.** Діагностика: клас NAT, регіон, пряма досяжність усіх пар | новий |
+| `infra/net/` | **Готово.** `rendezvous.py` (STUN, обмін записами через гілку репозиторію), `mesh.py` (відбір придатних ранерів, WireGuard `wg0`, вирівнювання RTT `netem`) — мережа за D2a, основа для всіх подальших прогонів | новий |
+| `infra/probe/` | **Готово.** `node.sh` (сценарій вузла з бар'єрами через HTTP на `wg0`), `probe_lib.py` (бар'єри, genesis, перевірки), `make_report.py` (звіт) | новий |
+| `infra/natcheck/` | **Готово.** `nat_check.py`, `nat_report.py` | новий |
 | `configs/matrix.yaml` | Матриця v0.2 з рівнями `core`/`extended`/`optional` (`../notes/SUFFICIENCY.md`) | — |
 | `infra/` | Workflow GitHub Actions (`workflows/run.yml`): матриця завдань `validator-<i>`, `standby-<i>`, `loadgen`, `coordinator`; підключення до Tailscale; бар'єр старту; перевірка `direct`-з'єднань, `ping`/`iperf3`, `lscpu`; genesis, ключі і `static-nodes` з адресами tailnet на прогін у координаторі | новий |
 | `load/loadgen.py` | Відкритий пуассонівський генератор зі сходинками; кілька процесів, окремі пули nonce; запис `submissions.jsonl` (час надсилання, хеш) | новий |
@@ -41,6 +44,6 @@
 
 ## Безпека
 
-Ключі валідаторів генеруються координатором на прогін, не друкуються в логи і не
-потрапляють у git (`.gitignore`). Єдиний секрет у CI — ефемерний ключ Tailscale з тегом
-і ACL.
+Ключі валідаторів і WireGuard генеруються на кожному ранері, не друкуються в логи, не
+потрапляють в артефакти й git (`.gitignore`). Секретів у CI немає, крім вбудованого
+`GITHUB_TOKEN`.
