@@ -9,9 +9,9 @@
             (each side adds (target - baseline) / 2 on its egress).
   verify    measure final RTT to every peer; pass if within tolerance.
 
-Env: JOB_IDX, JOBS, OUT, SHARE, RUNNER_TEMP + rendezvous.py variables.
+Env: JOB_IDX, JOBS, OUT, SHARE + rendezvous.py variables.
 Writes $OUT/mesh.json, $OUT/rank, $OUT/rtt_final.json, $SHARE/peers.json.
-The WireGuard private key stays in $RUNNER_TEMP and is never printed.
+The WireGuard private key is created by root in /etc/wireguard and never printed.
 """
 import argparse
 import json
@@ -73,13 +73,10 @@ def cmd_up(a):
     os.makedirs(env("OUT"), exist_ok=True)
     os.makedirs(env("SHARE"), exist_ok=True)
 
-    priv = subprocess.run(["wg", "genkey"], capture_output=True, text=True, check=True).stdout.strip()
-    pub = subprocess.run(["wg", "pubkey"], capture_output=True, text=True, check=True,
-                         input=priv).stdout.strip()
-    key_path = os.path.join(env("RUNNER_TEMP"), "wg.key")
-    with open(os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        f.write(priv)
-    del priv
+    # wg may only read keys from /etc/wireguard (AppArmor on the runner image).
+    key_path = "/etc/wireguard/wg0.key"
+    sudo("sh", "-c", f"mkdir -p /etc/wireguard && umask 077 && wg genkey > {key_path}")
+    pub = sudo("sh", "-c", f"wg pubkey < {key_path}").stdout.strip()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("0.0.0.0", PORT))
