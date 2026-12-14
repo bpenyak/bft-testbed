@@ -1,0 +1,59 @@
+# nat-check -- can GitHub-hosted runners reach each other directly over UDP without
+# any third-party account? Signalling through branch `nat-signal`, discovery via
+# public STUN, hole punching from one UDP socket. No secrets required.
+name: nat-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write          # signalling records on branch nat-signal
+
+concurrency:
+  group: testbed
+  cancel-in-progress: false
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: [0, 1, 2, 3]
+    env:
+      N: ${{ strategy.job-total }}
+      IDX: ${{ matrix.idx }}
+      RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OUT: out
+    steps:
+      - uses: actions/checkout@v4
+      - name: NAT traversal check
+        run: python3 infra/natcheck/nat_check.py
+      - name: Upload node artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nat-node-${{ matrix.idx }}
+          path: out/
+          if-no-files-found: warn
+
+  report:
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nat-node-*
+          path: nodes
+      - name: Verdict
+        run: |
+          python3 infra/natcheck/nat_report.py nodes report
+          cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nat-report
+          path: report/
