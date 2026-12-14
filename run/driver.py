@@ -169,7 +169,7 @@ def cmd_run(a):
         ev["generator_lag_p99_s"] = lags[int(0.99 * (len(lags) - 1))] if lags else None
         ev["generator_cpu"] = cpu.mean(*window)
         ev["senders_retired"] = sum(1 for s in senders if s["retired"])
-        ev["generator_ok"] = (ev["gen_drops"] == 0
+        ev["generator_ok"] = (ev["gen_drops"] == 0 and ev["offered_within_4sigma"]
                               and (ev["generator_cpu"] or 0) < load.get("generator_cpu_max", 0.5)
                               and (ev["generator_lag_p99_s"] or 0) < load.get("generator_lag_max_s", 0.05))
         evaluated.append(ev)

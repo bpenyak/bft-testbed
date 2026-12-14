@@ -117,7 +117,12 @@ def evaluate_step(lam, window, blocks, submissions, rule):
         lat.append(t_seen[b] - s["t_send"] if b is not None and b in t_seen else math.inf)
     p95 = percentile(lat, 0.95)
     reject_share = len(rejected) / len(sent) if sent else None
-    ok_committed = tps is not None and tps >= rule["committed_ratio_min"] * lam
+    # Compare with the rate actually offered in the window: a Poisson count over W s
+    # deviates from lambda by sqrt(lambda/W) (1.8 % at lambda=100, W=30 s). Whether the
+    # offered rate itself matches lambda is the generator gate (offered_within_4sigma).
+    offered = sum(1 for s in sent if s["ok"]) / (t1 - t0)
+    sigma = math.sqrt(lam / (t1 - t0))
+    ok_committed = tps is not None and tps >= rule["committed_ratio_min"] * offered
     ok_latency = p95 is not None and p95 <= rule["p95_latency_max_s"]
     ok_reject = reject_share is not None and reject_share <= rule["reject_share_max"]
     # Above capacity the open-loop backlog grows, so p95 fails too; the cause is the
@@ -136,6 +141,8 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     win_blocks = [b for b in blocks if t0 <= b["timestamp"] <= t1]
     return {
         "lambda": lam, "window": [t0, t1], "blocks": nblocks, "committed_tps": tps,
+        "offered_tps": offered, "committed_ratio": tps / offered if tps and offered else None,
+        "offered_within_4sigma": abs(offered - lam) <= 4 * sigma,
         "sent": len(sent), "rejected": len(rejected), "reject_share": reject_share,
         "gen_drops": sum(1 for s in sent if s.get("gen_drop")),
         "latency_p50_s": percentile(lat, 0.5), "latency_p95_s": p95,

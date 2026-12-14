@@ -116,12 +116,13 @@ def main(src, dst):
     md += ["", "| rank | role | CPU | region |", "|---|---|---|---|"]
     md += [f"| {r} | {x['role']} | {x['cpu_model']} | {x['region']} |"
            for r, x in report["nodes"].items()]
-    md += ["", "| lambda | committed | p50 s | p95 s | reject | gen ok | pass | reason |",
-           "|---|---|---|---|---|---|---|---|"]
+    md += ["", "| lambda | offered | committed | p50 s | p95 s | reject | gen ok | pass | reason |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for s in steps:
         def fmt(x, nd=2):
             return "-" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
-        md.append(f"| {s['lambda']} | {fmt(s['committed_tps'], 1)} | {fmt(s['latency_p50_s'])} | "
+        md.append(f"| {s['lambda']} | {fmt(s.get('offered_tps'), 1)} | "
+                  f"{fmt(s['committed_tps'], 1)} | {fmt(s['latency_p50_s'])} | "
                   f"{fmt(s['latency_p95_s'])} | {fmt(s['reject_share'], 4)} | "
                   f"{s.get('generator_ok')} | {s['pass']} | {s['fail_reason'] or ''} |")
     if faults:
