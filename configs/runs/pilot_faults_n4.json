@@ -3,7 +3,6 @@
   "experiment": "pilot",
   "purpose": "step 3 gate: fault executor end to end (crash, then silent) under fixed load",
   "n": 4,
-  "spares": 2,
   "seed": 20270302,
   "target_rtt_ms": 80,
   "run_timeout_s": 3600,

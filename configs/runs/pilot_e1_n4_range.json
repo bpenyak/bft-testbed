@@ -3,7 +3,6 @@
   "experiment": "pilot",
   "purpose": "step 3: find the TPSmax(4) range (pilot_e1_n4 passed all steps up to 2200; a cold start at 2000 snowballed, hence prewarm)",
   "n": 4,
-  "spares": 2,
   "seed": 20270303,
   "target_rtt_ms": 80,
   "run_timeout_s": 3600,

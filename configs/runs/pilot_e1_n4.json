@@ -3,7 +3,6 @@
   "experiment": "pilot",
   "purpose": "step 3 gate: end-to-end TPSmax run, coarse steps, short windows",
   "n": 4,
-  "spares": 2,
   "seed": 20270301,
   "target_rtt_ms": 80,
   "run_timeout_s": 3600,

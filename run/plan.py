@@ -4,6 +4,7 @@
 Usage: plan.py configs/runs/<name>.json  -> lines for $GITHUB_OUTPUT
 """
 import json
+import math
 import sys
 
 MAX_JOBS = 20
@@ -11,7 +12,10 @@ MAX_JOBS = 20
 with open(sys.argv[1]) as f:
     cfg = json.load(f)
 need = cfg["n"] + 1
-jobs = need + cfg.get("spares", 2)
+# Share of ineligible runners (non-Azure pool, endpoint-dependent NAT) varies in time:
+# 1 of 8 in nat-check, 3 of 7 in run 49312682418.
+spares = cfg.get("spares", min(MAX_JOBS - need, max(3, math.ceil(0.5 * need))))
+jobs = need + spares
 if jobs > MAX_JOBS:
     sys.exit(f"{jobs} jobs exceed the concurrency limit {MAX_JOBS}")
 for key in ("name", "seed", "besu", "load", "pass_rule"):
