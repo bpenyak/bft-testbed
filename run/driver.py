@@ -105,6 +105,24 @@ def wait_for_chain(endpoints, n, timeout=600):
     raise SystemExit("chain did not start: not all validators produce blocks with full peering")
 
 
+def drain(poller, rows, window, min_s, max_s):
+    """Wait >= min_s and until the accepted transactions of the window are included
+    (or max_s), so that a high but steady latency is not mistaken for non-inclusion."""
+    t_start = time.time()
+    hashes = [r["hash"] for r in rows if r["ok"] and window[0] <= r["t_send"] <= window[1]]
+    while True:
+        waited = time.time() - t_start
+        if waited >= max_s:
+            break
+        if waited >= min_s:
+            with poller.lock:
+                missing = sum(1 for h in hashes if h not in poller.tx_block)
+            if missing <= 0.001 * len(hashes):
+                break
+        time.sleep(1)
+    return round(time.time() - t_start, 1)
+
+
 def write_submissions(rows, poller, lam, step_idx, writer):
     for r in rows:
         r["block"] = poller.tx_block.get(r["hash"]) if r["ok"] else None
@@ -169,12 +187,14 @@ def cmd_run(a):
                                          tmp, f"s{j}", load["processes"], cfg["seed"],
                                          load.get("max_inflight", 4000))
         window = (t_step + load["warmup_s"], t_step + load["warmup_s"] + window_s)
-        time.sleep(load["transition_s"])                 # drain before the next step
         rows = loadgen.read_submissions(paths)
+        drained = drain(poller, rows, window, load["transition_s"], load.get("drain_max_s", 60))
         with poller.lock:
             blocks = list(poller.blocks.values())
         write_submissions(rows, poller, lam, j, sub_writer)
-        ev = evaluate_step(lam, window, blocks, rows, rule)
+        ev = evaluate_step(lam, window, blocks, rows,
+                           dict(rule, stationarity_slack_s=rule.get("stationarity_slack_s", period)))
+        ev["drain_s"] = drained
         lags = sorted(r["t_send"] - r["t_sched"] for r in rows if not r["gen_drop"])
         ev["step"] = j
         ev["generator_lag_p99_s"] = lags[int(0.99 * (len(lags) - 1))] if lags else None
@@ -187,11 +207,12 @@ def cmd_run(a):
         with open(steps_path, "a") as f:
             f.write(json.dumps(ev) + "\n")
         log(f"step {j}: committed={ev['committed_tps']} p95={ev['latency_p95_s']} "
-            f"reject={ev['reject_share']} pass={ev['pass']} gen_ok={ev['generator_ok']}")
+            f"reject={ev['reject_share']} cap={ev['pass_cap']} l5={ev['pass_l5']} "
+            f"gen_ok={ev['generator_ok']}")
         for p in paths:
             os.remove(p)
         poller.prune_before(head_before)
-        if not ev["pass"]:
+        if not ev["pass_cap"]:
             fails += 1
             if fails >= load.get("stop_after_fail", 1):
                 break
@@ -200,7 +221,7 @@ def cmd_run(a):
             break
 
     sub_file.close()
-    gen_ok = all(e["generator_ok"] for e in evaluated if e["pass"])
+    gen_ok = all(e["generator_ok"] for e in evaluated if e["pass_cap"])
     summary = summarize(evaluated, gen_ok)
     summary.update({"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": n,
                     "seed": cfg["seed"], "t0": t0, "t_end": time.time(),

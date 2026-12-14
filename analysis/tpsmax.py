@@ -1,43 +1,54 @@
 #!/usr/bin/env python3
-"""TPSmax of one run from its evaluated steps (M2-M3).
+"""TPSmax of one run from its evaluated steps (M2-M3, decision D10).
 
-TPSmax = committed throughput at the last passed step before the first failed one
-(not its lambda). The run is `limited_by` the failure reason of that first failed
-step; only `capacity` runs enter the NNLS / LCB analysis (validity gate V5).
+Two values from the same step series:
+  tpsmax_cap  committed throughput at the last step passing the capacity rule before
+              the first step failing it; `limited_by_cap` in {capacity, reject,
+              not_reached}. Only `capacity` runs enter NNLS / LCB (gate V5).
+  tpsmax_l5   the same with the operational latency limit p95 <= 5 s added;
+              `limited_by_l5` in {capacity, latency, reject, not_reached}.
+TPSmax is the committed throughput of that step, not its lambda (M2).
 Usage: tpsmax.py <steps.jsonl>  -> prints the run summary as JSON.
 """
 import json
 import sys
 
 
-def summarize(steps, generator_ok=True):
-    steps = sorted(steps, key=lambda s: s["lambda"])
-    last_pass, first_fail = None, None
+def _last_pass(steps, key, reason_key):
+    last, first_fail = None, None
     for s in steps:
-        if s["pass"]:
-            last_pass = s
+        if s[key]:
+            last = s
         else:
             first_fail = s
             break
-    if first_fail is None:
-        limited_by = "not_reached"           # lambda range too low: no saturation seen
-    else:
-        limited_by = first_fail["fail_reason"]
+    limited = first_fail[reason_key] if first_fail else "not_reached"
+    return last, first_fail, limited
+
+
+def summarize(steps, generator_ok=True):
+    steps = sorted(steps, key=lambda s: s["lambda"])
+    cap, cap_fail, lim_cap = _last_pass(steps, "pass_cap", "fail_reason_cap")
+    l5, l5_fail, lim_l5 = _last_pass(steps, "pass_l5", "fail_reason_l5")
     return {
-        "tpsmax": last_pass["committed_tps"] if last_pass else None,
-        "tpsmax_lambda": last_pass["lambda"] if last_pass else None,
-        "first_fail_lambda": first_fail["lambda"] if first_fail else None,
-        "limited_by": limited_by,
+        "tpsmax_cap": cap["committed_tps"] if cap else None,
+        "tpsmax_cap_lambda": cap["lambda"] if cap else None,
+        "first_fail_cap_lambda": cap_fail["lambda"] if cap_fail else None,
+        "limited_by_cap": lim_cap,
+        "tpsmax_l5": l5["committed_tps"] if l5 else None,
+        "tpsmax_l5_lambda": l5["lambda"] if l5 else None,
+        "first_fail_l5_lambda": l5_fail["lambda"] if l5_fail else None,
+        "limited_by_l5": lim_l5,
         "steps_run": len(steps),
         "generator_ok": generator_ok,
-        "valid_for_fit": bool(last_pass) and limited_by == "capacity" and generator_ok,
+        "valid_for_fit": bool(cap) and lim_cap == "capacity" and generator_ok,
     }
 
 
 def main(path):
     with open(path) as f:
         steps = [json.loads(line) for line in f if line.strip()]
-    gen_ok = all(s.get("generator_ok", True) for s in steps if s["pass"])
+    gen_ok = all(s.get("generator_ok", True) for s in steps if s["pass_cap"])
     print(json.dumps(summarize(steps, gen_ok), indent=2))
 
 

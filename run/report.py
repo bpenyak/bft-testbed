@@ -6,7 +6,7 @@ Validity gates evaluated here (notes/SUFFICIENCY.md, section 3):
   V2 CPU model of every node recorded (blocking factor)
   V3 generator healthy in all passed steps (no drops, CPU and lag below limits)
   V4 clock offset of every node < 5 ms (chronyc tracking)
-  V5 TPSmax runs: limited_by == capacity (others stay out of NNLS / LCB)
+  V5 TPSmax runs: limited_by_cap == capacity (D10) (others stay out of NNLS / LCB)
   V6 every validator proposes blocks in the windows of passed steps (round-robin
      proposer coverage, taken from the block `miner` field)
 V5 and V6 are not evaluated for fault runs.
@@ -82,7 +82,7 @@ def main(src, dst):
     blocks = jlines(os.path.join(gdir, "blocks.jsonl")) if gdir else []
     proposers = set()
     for s in steps:
-        if s["pass"]:
+        if s["pass_cap"]:
             t0, t1 = s["window"]
             proposers |= {b["miner"] for b in blocks if t0 <= b["timestamp"] <= t1}
     gates = {
@@ -91,7 +91,7 @@ def main(src, dst):
         "V3_generator": bool(summary) and summary.get("generator_ok", False),
         "V4_clock_offset_lt_5ms": bool(offsets) and all(
             o is not None and abs(o) < 5 for o in offsets.values()),
-        "V5_limited_by_capacity": summary.get("limited_by") == "capacity",
+        "V5_limited_by_capacity": summary.get("limited_by_cap") == "capacity",
         "V6_all_validators_propose": len(proposers) == cfg.get("n"),
     }
     if cfg.get("faults"):
@@ -109,22 +109,27 @@ def main(src, dst):
         json.dump(report, f, indent=2)
 
     md = [f"# Run `{cfg.get('name')}` (n = {cfg.get('n')})", "",
-          f"Valid: **{report['valid']}**  ", f"TPSmax: **{summary.get('tpsmax')}** tx/s at "
-          f"lambda {summary.get('tpsmax_lambda')}; limited by **{summary.get('limited_by')}**", "",
+          f"Valid: **{report['valid']}**  ",
+          f"TPSmax_cap: **{summary.get('tpsmax_cap')}** tx/s at lambda "
+          f"{summary.get('tpsmax_cap_lambda')}; limited by **{summary.get('limited_by_cap')}**  ",
+          f"TPSmax_L5: **{summary.get('tpsmax_l5')}** tx/s at lambda "
+          f"{summary.get('tpsmax_l5_lambda')}; limited by **{summary.get('limited_by_l5')}**", "",
           "| gate | pass |", "|---|---|"]
     md += [f"| {k} | {v} |" for k, v in gates.items()]
     md += ["", "| rank | role | CPU | region |", "|---|---|---|---|"]
     md += [f"| {r} | {x['role']} | {x['cpu_model']} | {x['region']} |"
            for r, x in report["nodes"].items()]
-    md += ["", "| lambda | offered | committed | p50 s | p95 s | reject | gen ok | pass | reason |",
-           "|---|---|---|---|---|---|---|---|---|"]
+    md += ["", "| lambda | offered | committed | p50 s | p95 s | p95 1st/2nd half s | reject "
+           "| gen ok | cap | L5 | reason |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in steps:
         def fmt(x, nd=2):
             return "-" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
         md.append(f"| {s['lambda']} | {fmt(s.get('offered_tps'), 1)} | "
                   f"{fmt(s['committed_tps'], 1)} | {fmt(s['latency_p50_s'])} | "
-                  f"{fmt(s['latency_p95_s'])} | {fmt(s['reject_share'], 4)} | "
-                  f"{s.get('generator_ok')} | {s['pass']} | {s['fail_reason'] or ''} |")
+                  f"{fmt(s['latency_p95_s'])} | {fmt(s.get('latency_p95_first_half_s'))} / "
+                  f"{fmt(s.get('latency_p95_second_half_s'))} | {fmt(s['reject_share'], 4)} | "
+                  f"{s.get('generator_ok')} | {s.get('pass_cap')} | {s.get('pass_l5')} | "
+                  f"{s.get('fail_reason_l5') or ''} |")
     if faults:
         md += ["", f"Fault events: {len(faults)} (see report.json)"]
     with open(os.path.join(dst, "REPORT.md"), "w") as f:

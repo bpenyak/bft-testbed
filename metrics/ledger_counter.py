@@ -98,10 +98,13 @@ def percentile(values, q):
 
 
 def evaluate_step(lam, window, blocks, submissions, rule):
-    """Pass rule for one step.
+    """Two pass rules for one step (decision D10).
 
+    cap  (capacity, enters NNLS/LCB): committed >= ratio * offered, rejects <= max, and
+         the queue is stationary: p95 of the second half of the window exceeds p95 of
+         the first half by at most `stationarity_slack_s` (one block period).
+    L5   (operational): committed >= ratio * offered, rejects <= max, p95 <= limit.
     submissions: dicts with t_send, ok (accepted by RPC), block (int or None), gen_drop.
-    rule: committed_ratio_min, p95_latency_max_s, reject_share_max.
     A transaction sent in the window and never included counts with infinite latency.
     """
     t0, t1 = window
@@ -125,19 +128,26 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     ok_committed = tps is not None and tps >= rule["committed_ratio_min"] * offered
     ok_latency = p95 is not None and p95 <= rule["p95_latency_max_s"]
     ok_reject = reject_share is not None and reject_share <= rule["reject_share_max"]
-    # Above capacity the open-loop backlog grows, so p95 fails too; the cause is the
-    # committed criterion. `latency`: latency bound binds while throughput keeps up.
-    if ok_committed and ok_latency and ok_reject:
-        reason = None
-    elif not ok_reject:
-        reason = "reject"
-    elif not ok_committed:
-        reason = "capacity"
-    else:
-        reason = "latency"
     mid = (t0 + t1) / 2
-    lat_first = [x for s, x in zip([s for s in sent if s["ok"]], lat) if s["t_send"] <= mid]
-    p95_first = percentile(lat_first, 0.95)
+    accepted = [s for s in sent if s["ok"]]
+    p95_first = percentile([x for s, x in zip(accepted, lat) if s["t_send"] <= mid], 0.95)
+    p95_second = percentile([x for s, x in zip(accepted, lat) if s["t_send"] > mid], 0.95)
+    ok_stationary = (p95_first is not None and p95_second is not None
+                     and p95_second <= p95_first + rule["stationarity_slack_s"])
+    # Above capacity the open-loop backlog grows, so latency fails together with the
+    # committed / stationarity criteria; the cause is then `capacity`.
+    if not ok_reject:
+        reason_cap = "reject"
+    elif not (ok_committed and ok_stationary):
+        reason_cap = "capacity"
+    else:
+        reason_cap = None
+    if reason_cap:
+        reason = reason_cap
+    elif not ok_latency:
+        reason = "latency"
+    else:
+        reason = None
     win_blocks = [b for b in blocks if t0 <= b["timestamp"] <= t1]
     return {
         "lambda": lam, "window": [t0, t1], "blocks": nblocks, "committed_tps": tps,
@@ -149,7 +159,9 @@ def evaluate_step(lam, window, blocks, submissions, rule):
         "not_included": sum(1 for x in lat if x == math.inf),
         "max_gas_fraction": max((b["gas_used"] / b["gas_limit"] for b in win_blocks if b["gas_limit"]),
                                 default=None),
-        "latency_p95_first_half_s": p95_first,
-        "pass": reason is None, "fail_reason": reason,
+        "latency_p95_first_half_s": p95_first, "latency_p95_second_half_s": p95_second,
+        "committed_ok": ok_committed, "stationary": ok_stationary,
+        "pass_cap": reason_cap is None, "fail_reason_cap": reason_cap,
+        "pass_l5": reason is None, "fail_reason_l5": reason,
         "strict_m3": reason == "capacity" and ok_latency,
     }
