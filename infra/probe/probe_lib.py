@@ -82,15 +82,35 @@ def cmd_barrier(a):
                 pass
         if not pending:
             break
+        check_abort(peers, me)
         if time.time() > deadline:
             sys.exit(f"barrier {a.name}: timeout waiting for {sorted(pending)}")
         time.sleep(1)
     log(f"barrier {a.name} passed")
 
 
+_last_abort_check = [0.0]
+
+
+def check_abort(peers, me, every=10):
+    """Exit if any peer has raised flags/abort (it failed and stays up briefly)."""
+    if time.time() - _last_abort_check[0] < every:
+        return
+    _last_abort_check[0] = time.time()
+    for i, ip in peers.items():
+        if i == me:
+            continue
+        try:
+            http_get(ip, "flags/abort", timeout=2)
+        except Exception:
+            continue
+        sys.exit(f"node {i} aborted the run")
+
+
 def cmd_fetch(a):
     """Download `path` from node `idx` into `out`, retrying until it exists."""
-    ip = load_peers()[a.idx]
+    peers = load_peers()
+    ip, me = peers[a.idx], int(os.environ.get("IDX", "-1"))
     deadline = time.time() + a.timeout
     while True:
         try:
@@ -101,6 +121,7 @@ def cmd_fetch(a):
         except Exception:
             if time.time() > deadline:
                 sys.exit(f"fetch {a.path} from n{a.idx}: timeout")
+            check_abort(peers, me)
             time.sleep(2)
 
 

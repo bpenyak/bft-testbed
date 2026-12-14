@@ -54,6 +54,16 @@ export IDX N="$NEED"
 IDX=$(cat "$OUT/rank")
 WGIP=$("${LIB[@]}" ip)
 python3 -m http.server 8000 --bind "$WGIP" --directory "$SHARE" >/dev/null 2>&1 &
+# On failure tell the peers (they poll flags/abort) instead of leaving them at a barrier.
+on_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    touch "$SHARE/flags/abort"; status aborted true; log "aborting run (rc=$rc)"
+    docker logs besu 2>&1 | gzip > "$OUT/besu.log.gz" || true
+    sleep 60
+  fi
+}
+trap on_exit EXIT
 "${LIB[@]}" barrier http_up
 "${LIB[@]}" barrier baseline_done
 "${MESH[@]}" equalize --target-rtt "$TARGET_RTT_MS"
