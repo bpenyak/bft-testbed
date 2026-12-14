@@ -5,6 +5,10 @@ name: nat-check
 
 on:
   workflow_dispatch:
+    inputs:
+      nodes:
+        description: "JSON list of node indices (<= 20 jobs incl. report)"
+        default: "[0,1,2,3]"
 
 permissions:
   contents: write          # signalling records on branch nat-signal
@@ -20,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        idx: [0, 1, 2, 3]
+        idx: ${{ fromJSON(inputs.nodes) }}
     env:
       N: ${{ strategy.job-total }}
       IDX: ${{ matrix.idx }}
