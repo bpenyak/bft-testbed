@@ -1,0 +1,143 @@
+# configs/matrix.yaml -- experimental design v0.2 (notes/EXPERIMENT_PROTOCOL.md).
+# Tiers and sufficiency criteria: notes/SUFFICIENCY.md.
+#   core     -- closes dissertation chapter 4; must be completed
+#   extended -- only after core passes and >= 3 weeks remain
+#   optional -- sensitivity / limitations
+# Freeze after E0 (protocol v1.0); later changes go to the protocol change log.
+
+defaults:
+  besu_image: "hyperledger/besu:24.12.0"   # probe baseline; pin @sha256 from E0_probe report (D7)
+  consensus: qbft
+  block_period_seconds: 2
+  request_timeout_seconds: 10
+  gas_limit: "0x1fffffffffffff"     # B_max/P must not bind (M4)
+  validators_per_vm: 1               # never > 1 (M4, lesson P1)
+  platform:                          # D2 (notes/ROADMAP.md)
+    kind: github_actions             # one account, public repo, one runner per role
+    runner: ubuntu-latest            # standard runner, 4 vCPU / 16 GB (public repo)
+    overlay: tailscale               # ephemeral tagged nodes
+    require_direct_paths: true       # V1: reject runs with DERP-relayed pairs
+    record: [lscpu, ping_matrix, iperf3_matrix]
+  max_parallel_jobs: 20              # GitHub Free concurrency limit
+  load:
+    model: open_poisson
+    tx: eth_transfer_21000
+    generator_processes: 8           # independent nonce pools
+    warmup_seconds: 60
+    step_window_blocks: 100          # >= 100 block periods per step (M1)
+    transition_seconds: 30
+    step_fraction: 0.05              # delta <= 5% of expected TPSmax
+  pass_rule:
+    committed_ratio_min: 0.95
+    p95_latency_max_s: 5.0
+    reject_share_max: 0.01
+  validity_gates: [V1, V2, V3, V4, V5, V6]   # notes/SUFFICIENCY.md, section 3
+  replicates: 5
+  run_order: randomized
+  seed_base: 20270301
+
+experiments:
+
+  E0_probe:
+    tier: core
+    purpose: "step 2: tailnet direct paths, RTT/bandwidth, sch_netem, Besu QBFT n=3"
+    replicates: 1                    # repeat up to 3 if a gate fails transiently
+    grid: {n: [3]}
+    gates: {all_direct: true, netem_delay_ms: 50, netem_tolerance_ms: 10, min_blocks: 30}
+    tool: .github/workflows/e0_probe.yml
+
+  E0:
+    tier: core
+    purpose: "testbed check: RTT, clocks, generator capacity, B_max/P"
+    replicates: 3
+    grid: {n: [4, 10]}
+
+  E1:
+    tier: core
+    purpose: "TPSmax(n); E2 resource counters collected in the same runs"
+    replicates: 5                    # valid runs required per n
+    planned_starts: 7                # oversampling; stop per n at 5 valid
+    grid: {n: [4, 5, 6, 8, 10]}
+    collect: [ledger, resources]
+
+  E4:
+    tier: core
+    purpose: "crash faults: f and f+1"
+    replicates: 3
+    max_reruns_per_cell: 2
+    grid:
+      n: [4, 5, 6, 8, 10]
+      crashed: ["f", "f+1"]
+    load_fraction_of_tpsmax: 0.5
+
+  E5_core:
+    tier: core
+    purpose: "level-1 Byzantine behaviour, D4, anchor grid (labels for E6)"
+    replicates: 3
+    max_reruns_per_cell: 2
+    correlation: coordinated
+    load_fraction_of_tpsmax: 0.5
+    min_labelled_blocks_per_behaviour: 1000
+    cells:                           # 13 cells x 3 = 39 runs
+      - {n: 10, behaviour: silent, k: [1, 3, 4]}        # k=4 > f: negative liveness control
+      - {n: 10, behaviour: loss, loss_pct: 25, k: [1, 3]}
+      - {n: 10, behaviour: delay, delay_ms: 200, k: [1]}
+      - {n: 10, behaviour: selective_silence, k: [1]}   # DROP to half of the peers
+      - {n: 10, behaviour: partition_leader}
+      - {n: 10, behaviour: partition_half}              # 5/5
+      - {n: 10, behaviour: flapping, period_s: 20, k: [1]}   # ~ T_min
+      - {n: 10, behaviour: clock_skew, skew_s: 5, k: [1]}    # only if faketime passes E0_probe
+      - {n: 6,  behaviour: silent, k: [1, 2]}
+
+  E5_ext:
+    tier: extended
+    purpose: "rest of level 1"
+    replicates: 3
+    correlation: coordinated
+    load_fraction_of_tpsmax: 0.5
+    cells:
+      - {n: 10, behaviour: loss, loss_pct: [10, 50], k: [1]}
+      - {n: 10, behaviour: delay, delay_ms: 1000, k: [1]}
+      - {n: 10, behaviour: flapping, period_s: [10, 40], k: [1]}
+      - {n: 10, behaviour: clock_skew, skew_s: 30, k: [1]}
+      - {n: 10, behaviour: silent, k: [2], correlation: independent}
+      - {n: 6,  behaviour: loss, loss_pct: 25, k: [1]}
+      - {n: 6,  behaviour: delay, delay_ms: 200, k: [1]}
+    # D4 level 2 (patched QBFT transmitter) is also extended-tier.
+
+  E7:
+    tier: core
+    purpose: "adaptive controller vs bounds of Theorems 1-2 (actuation per D1)"
+    replicates: 5                    # runs with successful PROTECT actuation (V7)
+    planned_starts: 7
+    grid:
+      n: [10]
+      scenario: [baseline, fault_ramp_0_10_20, load_oscillation]
+    standby_validators: 3
+    modes: [NORMAL, PROTECT, DEGRADE]   # D1: PROTECT = replace flagged via validator contract
+    validator_selection: contract       # VERIFY in the pinned Besu version
+    fallback_actuation: qbft_proposeValidatorVote   # D1 A2
+    controller:
+      tau: 0.14
+      t_min_s: 20
+      confidence_min: 0.70
+      w_epochs: 6
+      epoch_s: 10
+    duration_s: 3600
+
+  E8:
+    tier: optional
+    purpose: "WAN sensitivity"
+    replicates: 3
+    grid:
+      n: [4, 10]
+      rtt_ms: [0, 25, 50, 100]
+
+  E1_cross:
+    tier: optional
+    purpose: "second environment (department lab / credits)"
+    replicates: 5
+    grid: {n: [4, 10]}
+
+# E3 (held-out n=10 from n<=8), E6 (detector from E5 data) and the forecast for
+# n_t = 60 need no new runs -- analysis/ only.

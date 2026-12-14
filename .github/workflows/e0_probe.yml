@@ -1,0 +1,82 @@
+# E0_probe -- step 2 reconnaissance (notes/EXPERIMENT_PROTOCOL.md, 4a; notes/PROBE_RUNBOOK.md).
+# Three runners join the tailnet, measure paths/RTT/bandwidth, check netem, and
+# run a 3-validator Besu QBFT network. The `report` job evaluates gates G1-G4.
+name: e0-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      besu_image:
+        description: "Besu image (pin later by digest, D7)"
+        default: "hyperledger/besu:24.12.0"
+      min_blocks:
+        description: "Blocks each node must reach (gate G3)"
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testbed
+  cancel-in-progress: false
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: [0, 1, 2]
+    env:
+      N: ${{ strategy.job-total }}
+      IDX: ${{ matrix.idx }}
+      RUN_TAG: bft-${{ github.run_id }}-${{ github.run_attempt }}
+      BESU_IMAGE: ${{ inputs.besu_image }}
+      MIN_BLOCKS: ${{ inputs.min_blocks }}
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Join tailnet
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:bft
+          hostname: bft-${{ github.run_id }}-${{ github.run_attempt }}-n${{ matrix.idx }}
+
+      - name: Probe
+        run: bash infra/probe/node.sh
+
+      - name: Upload node artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-node-${{ matrix.idx }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 90
+
+  report:
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: probe-node-*
+          path: nodes
+
+      - name: Evaluate gates
+        run: |
+          python3 infra/probe/make_report.py nodes report
+          cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-report
+          path: report/
+          retention-days: 90

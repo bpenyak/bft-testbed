@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+out/
+nodes/
+report/
+networkFiles/
+*.key
+key
+key.pub
