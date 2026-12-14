@@ -19,7 +19,8 @@ chmod 777 "$DATA" "$WORK"
 
 log() { echo "[$(date -u +%H:%M:%S) j$JOB_IDX] $*"; }
 status() { echo "{\"stage\": \"$1\", \"ok\": $2}" >> "$OUT/stages.jsonl"; }
-besu() { docker run --rm -v "$DATA:/data" -v "$WORK:/work" "$BESU_IMAGE" "$@"; }
+DOCKER_USER="$(id -u):$(id -g)"
+besu() { docker run --rm --user "$DOCKER_USER" -v "$DATA:/data" -v "$WORK:/work" "$BESU_IMAGE" "$@"; }
 
 # --- 0. tools and environment
 log "installing tools"
@@ -70,6 +71,8 @@ sudo wg show wg0 latest-handshakes > "$OUT/wg_handshakes.txt" || true
 status network true
 
 # --- 4. Besu QBFT network of N validators over wg0
+# Besu no longer creates a missing node key; the key file never leaves this runner.
+(umask 077; printf '0x%s' "$(openssl rand -hex 32)" > "$DATA/key")
 besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
 besu --data-path=/data public-key export-address --to=/data/address >/dev/null
 cp "$DATA/key.pub" "$DATA/address" "$SHARE/"
@@ -93,7 +96,7 @@ cp "$DATA/static-nodes.json" "$OUT/static-nodes.json"
 "${LIB[@]}" barrier genesis_fetched
 
 log "starting Besu"
-docker run -d --name besu --network host -v "$DATA:/data" "$BESU_IMAGE" \
+docker run -d --name besu --network host --user "$DOCKER_USER" -v "$DATA:/data" "$BESU_IMAGE" \
   --data-path=/data --genesis-file=/data/genesis.json \
   --p2p-host="$WGIP" --p2p-interface="$WGIP" --p2p-port=30303 \
   --discovery-enabled=false \
