@@ -133,7 +133,7 @@ if [ "$ROLE" = validator ]; then
     --rpc-http-api=ETH,NET,QBFT,ADMIN,TXPOOL --host-allowlist='*' \
     --rpc-http-max-active-connections=1000 \
     --min-gas-price=0 \
-    --tx-pool-max-prioritized=20000 --tx-pool-max-future-by-sender=1000 \
+    --tx-pool-max-prioritized=100000 --tx-pool-max-future-by-sender=1000 \
     --metrics-enabled --metrics-host=127.0.0.1 --metrics-port=9545 $BESU_EXTRA >/dev/null
   python3 "$ROOT/metrics/resources.py" --out "$OUT" > "$OUT/resources.log" 2>&1 &
   RES_PID=$!
