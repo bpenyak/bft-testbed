@@ -18,7 +18,7 @@
 | `infra/probe/` | **Готово.** `node.sh` (сценарій вузла з бар'єрами через HTTP на `wg0`), `probe_lib.py` (бар'єри, genesis, перевірки), `make_report.py` (звіт) | новий |
 | `infra/natcheck/` | **Готово.** `nat_check.py`, `nat_report.py` | новий |
 | `configs/matrix.yaml` | Матриця v0.2 з рівнями `core`/`extended`/`optional` (`../notes/SUFFICIENCY.md`) | — |
-| `infra/` | Workflow GitHub Actions (`workflows/run.yml`): матриця завдань `validator-<i>`, `standby-<i>`, `loadgen`, `coordinator`; підключення до Tailscale; бар'єр старту; перевірка `direct`-з'єднань, `ping`/`iperf3`, `lscpu`; genesis, ключі і `static-nodes` з адресами tailnet на прогін у координаторі | новий |
+| `.github/workflows/run.yml` | Основний прогін: матриця завдань `validator-<i>`, `standby-<i>`, `loadgen`, `coordinator` + запасні; мережа `infra/net/mesh.py`; бар'єри; genesis і `static-nodes` з адресами `wg0` на прогін у координаторі (на основі `infra/probe/`) | новий |
 | `load/loadgen.py` | Відкритий пуассонівський генератор зі сходинками; кілька процесів, окремі пули nonce; запис `submissions.jsonl` (час надсилання, хеш) | новий |
 | `metrics/ledger_counter.py` | Committed throughput і затримка з блоків вікна (M6) | новий |
 | `metrics/resources.py` | CPU процесу Besu, байти nftables (30303/8545), консенсусні повідомлення; поблоково, з роллю лідер/не лідер | новий |
