@@ -260,7 +260,8 @@ def main():
     ap.add_argument("--numbers", default=os.path.join(PAPER, "numbers.tex"))
     ap.add_argument("--bootstrap", type=int, default=10000)
     a = ap.parse_args()
-    recs = json.load(open(os.path.join(a.raw, "results.json")))
+    # rep 0 = test runs before the campaign (not in the randomised queue)
+    recs = [r for r in json.load(open(os.path.join(a.raw, "results.json"))) if r.get("rep", 1) >= 1]
     S = {"e1": e1(recs, a.bootstrap)}
     e1dirs = [d for _, d in run_dirs(a.raw, recs, "e1_n")]
     S["e2"] = resources.summary(e1dirs) if e1dirs else {}

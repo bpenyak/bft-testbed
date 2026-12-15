@@ -98,7 +98,9 @@ def main(dry=False):
     for r in all_runs:
         titles.setdefault(r["display_title"], []).append(r)
     res = results(configs)
-    valid = {c: sum(1 for (cc, _), v in res.items() if cc == c and v) for c in configs}
+    # rep 0 = test runs before the campaign: not counted
+    valid = {c: sum(1 for (cc, rep), v in res.items() if cc == c and v and rep >= 1)
+             for c in configs}
     active_jobs = sum(occupied(r) for r in all_runs if r["status"] in ACTIVE)
     print(f"active jobs: {active_jobs}; valid per config: {valid}")
 
