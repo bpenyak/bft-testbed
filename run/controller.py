@@ -144,9 +144,6 @@ class Controller(threading.Thread):
         conf = sum(self.hist) / len(self.hist)
         stalled = now - blocks[-1]["timestamp"] > 3 * self.rt
         flagged = sorted(a for a in cur if X[a])
-        self.log(event="epoch", B=round(B, 4), conf=round(conf, 3), mode=self.mode,
-                 flagged=flagged, head=head, stalled=stalled,
-                 score={a[:10]: s for a, s in score.items() if s})
         prev = self.mode
         if stalled:
             new = "DEGRADE"
@@ -161,6 +158,9 @@ class Controller(threading.Thread):
             self.mode, self.t_last = new, now
             self.log(event="switch", frm=prev, to=new, B=round(B, 4), conf=round(conf, 3),
                      flagged=flagged, head=head)
+        self.log(event="epoch", B=round(B, 4), conf=round(conf, 3), mode=self.mode,
+                 flagged=flagged, head=head, stalled=stalled, validators=cur,
+                 score={a[:10]: s for a, s in score.items() if s})
         if self.pending or stalled:
             return
         if new == "PROTECT" and flagged:
