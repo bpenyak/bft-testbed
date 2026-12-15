@@ -302,16 +302,27 @@ def cmd_run(a):
         base = last_ok or c["start"]
         log(f"coarse range: last pass {last_ok}; fine steps of {fz['step_frac']} x {base}")
         time.sleep(fz.get("cooldown_s", 30))
-        fails = 0
+        # Upwards from start_frac * L until the first failure; if already the first fine
+        # step fails (short coarse windows overrate L), downwards until the first pass.
+        # Either way the last two fine steps bracket TPSmax at adjacent 5 % levels.
+        fails, frac, sign = 0, fz["start_frac"], 1
         for k in range(fz["max_steps"]):
-            lam = int(round(base * (fz["start_frac"] + k * fz["step_frac"])))
+            lam = int(round(base * frac))
             ev = step(j, lam, "fine", fz["warmup_s"], fz["window_blocks"])
             j += 1
-            if not ev["pass_cap"]:
+            if exhausted():
+                break
+            if k == 0 and not ev["pass_cap"]:
+                sign = -1
+            if sign < 0:
+                if ev["pass_cap"]:
+                    break
+            elif not ev["pass_cap"]:
                 fails += 1
                 if fails >= load.get("stop_after_fail", 1):
                     break
-            if exhausted():
+            frac += sign * fz["step_frac"]
+            if frac <= 0:
                 break
     else:
         fails = 0

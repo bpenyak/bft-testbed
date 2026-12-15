@@ -94,7 +94,8 @@ def main(src, dst):
         "V3_generator": bool(summary) and summary.get("generator_ok", False),
         "V4_clock_offset_lt_5ms": bool(offsets) and all(
             o is not None and abs(o) < 5 for o in offsets.values()),
-        "V5_limited_by_capacity": summary.get("limited_by_cap") == "capacity",
+        "V5_limited_by_capacity": (summary.get("limited_by_cap") == "capacity"
+                                   and summary.get("tpsmax_cap") is not None),
         # per measured step: a validator that falls out of consensus mid-run (pilot
         # 49487021822) must not pass on the union of the earlier steps
         "V6_all_validators_propose": (len(proposers) == cfg.get("n") and
