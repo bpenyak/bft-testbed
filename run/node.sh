@@ -48,7 +48,10 @@ EOF
 CONFIG="$OUT/config.json"
 cfg() { python3 -c "import json,sys; c=json.load(open('$CONFIG')); print(eval(sys.argv[1], {}, {'c': c}))" "$1"; }
 NV=$(cfg 'c["n"]')
-NEED=$((NV + 1))
+NS=$(cfg 'c.get("standby", 0)')        # E7: standby full nodes, ranks NV..NV+NS-1
+NB=$((NV + NS))                         # Besu nodes; rank NB is the generator
+NEED=$((NB + 1))
+ADAPTIVE=$(cfg '1 if c.get("adaptive") else 0')
 TARGET_RTT_MS=$(cfg 'c.get("target_rtt_ms", 80)')
 PERIOD=$(cfg 'c["besu"]["block_period_s"]')
 REQ_TIMEOUT=$(cfg 'c["besu"]["request_timeout_s"]')
@@ -108,8 +111,8 @@ trap on_exit EXIT
 status network true
 
 # --- 2. keys and genesis (validators: keys; generator: senders, genesis)
-if [ "$IDX" -lt "$NV" ]; then
-  ROLE=validator
+if [ "$IDX" -lt "$NB" ]; then
+  ROLE=$([ "$IDX" -lt "$NV" ] && echo validator || echo standby)
   # Besu no longer creates a missing node key; the key file never leaves this runner.
   (umask 077; printf '0x%s' "$(openssl rand -hex 32)" > "$DATA/key")
   besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
@@ -126,25 +129,39 @@ fi
 echo "$ROLE" > "$OUT/role"
 "${LIB[@]}" barrier keys_ready
 if [ "$ROLE" = generator ]; then
-  for i in $(seq 0 $((NV - 1))); do
+  for i in $(seq 0 $((NB - 1))); do
     mkdir -p "$WORK/collected/n$i"
     "${LIB[@]}" fetch "$i" address "$WORK/collected/n$i/address"
     "${LIB[@]}" fetch "$i" key.pub "$WORK/collected/n$i/key.pub"
   done
+  python3 -c "import json,sys; json.dump([{'rank': i, 'address': open(f'$WORK/collected/n{i}/address').read().strip()} for i in range($NB)], open('$SHARE/nodes.json','w'))"
   "${LIB[@]}" validators --validators "$NV" --collected "$WORK/collected" --out "$WORK/validators.json"
-  besu rlp encode --from=/work/validators.json --type=QBFT_EXTRA_DATA --to=/work/extra_data.txt >/dev/null
-  "${LIB[@]}" genesis --validators "$NV" --collected "$WORK/collected" \
-    --extra-data "$WORK/extra_data.txt" --alloc "$WORK/alloc.json" \
+  CONTRACT=()
+  if [ "$ADAPTIVE" = 1 ]; then
+    # Validator set from the contract (E7, actuation A1); extraData lists no validators.
+    docker run --rm -v "$HERE:/src:ro" ethereum/solc:0.8.19 --optimize --evm-version london \
+      --bin-runtime /src/Validators.sol > "$WORK/solc.txt"
+    "$PY" "$HERE/contract.py" genesis --solc-out "$WORK/solc.txt" \
+      --validators "$WORK/validators.json" --seed "$(cfg 'c["seed"]')" --out "$WORK/contract.json"
+    cp "$WORK/contract.json" "$OUT/"
+    echo '[]' > "$WORK/extra_validators.json"
+    CONTRACT=(--contract "$WORK/contract.json")
+  else
+    cp "$WORK/validators.json" "$WORK/extra_validators.json"
+  fi
+  besu rlp encode --from=/work/extra_validators.json --type=QBFT_EXTRA_DATA --to=/work/extra_data.txt >/dev/null
+  "${LIB[@]}" genesis --validators "$NV" --nodes "$NB" --collected "$WORK/collected" \
+    --extra-data "$WORK/extra_data.txt" --alloc "$WORK/alloc.json" "${CONTRACT[@]}" \
     --block-period "$PERIOD" --request-timeout "$REQ_TIMEOUT"
-  cp "$SHARE/genesis.json" "$SHARE/static-nodes.json" "$OUT/"
+  cp "$SHARE/genesis.json" "$SHARE/static-nodes.json" "$SHARE/nodes.json" "$OUT/"
   touch "$SHARE/flags/genesis_ready"
 fi
-GEN=$NV
+GEN=$NB
 "${LIB[@]}" fetch "$GEN" flags/genesis_ready "$WORK/genesis_ready"
 "${LIB[@]}" barrier genesis_ready
 
-# --- 3. validators: Besu, resource accounting, faults; generator: driver
-if [ "$ROLE" = validator ]; then
+# --- 3. validators/standby: Besu, resource accounting, faults; generator: driver
+if [ "$ROLE" != generator ]; then
   "${LIB[@]}" fetch "$GEN" genesis.json "$DATA/genesis.json"
   "${LIB[@]}" fetch "$GEN" static-nodes.json "$DATA/static-nodes.json"
   SKEW=$(cfg "next((f['offset_s'] for f in c.get('faults', []) if f['type'] == 'clock_skew' and $IDX in f['ranks']), '')")
@@ -175,7 +192,7 @@ if [ "$ROLE" = validator ]; then
   RES_PID=$!
   ( "${LIB[@]}" fetch "$GEN" run_start.json "$WORK/run_start.tmp" --timeout "$RUN_TIMEOUT" \
     && mv "$WORK/run_start.tmp" "$WORK/run_start.json" ) &
-  sudo python3 "$ROOT/faults/faults.py" --config "$CONFIG" --rank "$IDX" --n "$NV" \
+  sudo python3 "$ROOT/faults/faults.py" --config "$CONFIG" --rank "$IDX" --n "$NB" \
     --start-file "$WORK/run_start.json" --mesh "$OUT/mesh.json" --out "$OUT" \
     > "$OUT/faults.log" 2>&1 &
   FAULT_PID=$!

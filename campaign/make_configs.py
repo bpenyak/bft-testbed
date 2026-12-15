@@ -95,23 +95,58 @@ def e5():
     return names
 
 
+ADAPTIVE = {"tau": 0.14, "t_min_s": 20, "conf_min": 0.70, "w": 6, "dt_s": 10, "theta": 0.5,
+            "actuation": "contract"}
+
+
+def e7():
+    scen = {
+        "e7_baseline": (0.5, [{"name": "steady", "duration_s": 1200}], []),
+        "e7_fault_ramp": (0.5, [{"name": "baseline", "duration_s": 240},
+                                {"name": "k1", "duration_s": 360, "skip_s": 30},
+                                {"name": "k2", "duration_s": 360, "skip_s": 30},
+                                {"name": "recovery", "duration_s": 480}],
+                          [{"type": "silent", "ranks": [9], "at_s": 240, "duration_s": 720},
+                           {"type": "silent", "ranks": [8], "at_s": 600, "duration_s": 360}]),
+        "e7_load_osc": (0.7, [{"name": f"{'high' if i % 2 == 0 else 'low'}{i // 2 + 1}",
+                               "duration_s": 120, "rate_factor": 1.0 if i % 2 == 0 else 0.43}
+                              for i in range(10)], []),
+    }
+    names = []
+    for i, (name, (frac, phases, faults)) in enumerate(scen.items()):
+        ld = load(10, phases)
+        ld["steps"]["lambda_frac"] = frac
+        write(name, {
+            "experiment": "E7", "purpose": "adaptive controller, rule (3), actuation A1 (D1)",
+            "n": 10, "standby": 3, "seed": 20270700 + i, "target_rtt_ms": 80,
+            "run_timeout_s": 3000, "besu": BESU, "load": ld, "pass_rule": RULE,
+            "adaptive": ADAPTIVE, "faults": faults, "tail_s": 60})
+        names.append(name)
+    return names
+
+
 def main():
     qpath = os.path.join(ROOT, "campaign", "queue.json")
     q = json.load(open(qpath))
     have = {(e["config"], e["rep"]) for e in q["entries"]}
     rng = random.Random(20270501)
     new = []
-    names = e4() + e5()
-    for rep in range(1, 5):                  # 3 valid needed, one start in reserve
-        block = [{"config": c, "rep": rep, "requires": "e1_n" + str(json.load(
-            open(os.path.join(CFG, f"{c}.json")))["n"])} for c in names]
-        rng.shuffle(block)
-        new += [e for e in block if (e["config"], e["rep"]) not in have]
+    faults = e4() + e5()
+    adaptive = e7()
+    # E4/E5: 3 valid needed, one start in reserve; E7: up to 7 starts, 5 valid (protocol 4)
+    plan = [(faults, 4, 3), (adaptive, 7, 5)]
+    for names, starts, need in plan:
+        for rep in range(1, starts + 1):
+            block = [{"config": c, "rep": rep, "requires": "e1_n" + str(json.load(
+                open(os.path.join(CFG, f"{c}.json")))["n"])} for c in names]
+            rng.shuffle(block)
+            new += [e for e in block if (e["config"], e["rep"]) not in have]
+        for c in names:
+            q["need_valid"][c] = need
     q["entries"] += new
-    for c in names:
-        q["need_valid"][c] = 3
-    q["comment"] = ("E1+E2 block-randomised: 7 starts per n, stop at 5 valid; then E4/E5-core "
-                    "block-randomised: 4 starts per config, stop at 3 valid (SUFFICIENCY.md, 4)")
+    q["comment"] = ("E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: "
+                    "4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid "
+                    "(SUFFICIENCY.md, 4); fault runs wait for E1 of their n")
     with open(qpath, "w") as f:
         json.dump(q, f, indent=1)
         f.write("\n")

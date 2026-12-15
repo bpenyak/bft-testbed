@@ -1,0 +1,45 @@
+{
+ "name": "pilot_e7_n4",
+ "experiment": "pilot",
+ "purpose": "E7 end to end: validator contract genesis, controller (rule 3), PROTECT replacement by a standby node, restore",
+ "n": 4,
+ "standby": 2,
+ "seed": 20270304,
+ "target_rtt_ms": 80,
+ "run_timeout_s": 2400,
+ "besu": {
+  "block_period_s": 2,
+  "request_timeout_s": 10,
+  "extra_flags": ["--tx-pool-layer-max-capacity=400000000"]
+ },
+ "load": {
+  "senders": 2000,
+  "processes": 3,
+  "steps": {
+   "mode": "phased",
+   "lambda": 300,
+   "phases": [
+    {"name": "baseline", "duration_s": 120},
+    {"name": "fault", "duration_s": 300, "skip_s": 30},
+    {"name": "recovery", "duration_s": 240}
+   ]
+  },
+  "transition_s": 15,
+  "drain_max_s": 120,
+  "max_inflight": 6000,
+  "exclude_faulty_endpoints": true,
+  "generator_cpu_max": 0.5,
+  "generator_lag_max_s": 0.05
+ },
+ "pass_rule": {
+  "committed_ratio_min": 0.95,
+  "p95_latency_max_s": 5.0,
+  "reject_share_max": 0.01
+ },
+ "adaptive": {"tau": 0.14, "t_min_s": 20, "conf_min": 0.70, "w": 6, "dt_s": 10, "theta": 0.5,
+              "actuation": "contract"},
+ "faults": [
+  {"type": "silent", "ranks": [3], "at_s": 120, "duration_s": 300}
+ ],
+ "tail_s": 60
+}

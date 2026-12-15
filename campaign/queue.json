@@ -1,6 +1,6 @@
 {
  "paused": true,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; then E4/E5-core block-randomised: 4 starts per config, stop at 3 valid (SUFFICIENCY.md, 4)",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -24,7 +24,10 @@
   "e5_flap20_k1": 3,
   "e5_skew5_k1": 3,
   "e5n6_silent_k1": 3,
-  "e5n6_silent_k2": 3
+  "e5n6_silent_k2": 3,
+  "e7_baseline": 5,
+  "e7_fault_ramp": 5,
+  "e7_load_osc": 5
  },
  "entries": [
   {
@@ -525,6 +528,111 @@
   {
    "config": "e5_loss25_k3",
    "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_fault_ramp",
+   "rep": 7,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_load_osc",
+   "rep": 7,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7_baseline",
+   "rep": 7,
    "requires": "e1_n10"
   }
  ]

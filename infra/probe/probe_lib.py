@@ -201,7 +201,7 @@ def cmd_genesis(a):
             alloc = json.load(f)
     addrs = read_addresses(a.collected, n)
     enodes = []
-    for i in range(n):
+    for i in range(a.nodes or n):            # validators + standby full nodes (E7)
         with open(os.path.join(a.collected, f"n{i}", "key.pub")) as f:
             pub = f.read().strip().lower().removeprefix("0x")
         enodes.append(f"enode://{pub}@{peers[i]}:30303")
@@ -228,6 +228,14 @@ def cmd_genesis(a):
         "alloc": alloc,
         "extraData": extra if extra.startswith("0x") else "0x" + extra,
     }
+    if a.contract:
+        # Validator set from a contract from block 0 (E7 actuation A1); extraData then
+        # carries an empty validator list.
+        with open(a.contract) as f:
+            c = json.load(f)
+        genesis["config"]["qbft"]["validatorcontractaddress"] = c["address"]
+        alloc[c["address"]] = {"balance": "0x0", "code": c["code"],
+                                                  "storage": c["storage"]}
     with open(os.path.join(share, "genesis.json"), "w") as f:
         json.dump(genesis, f, indent=2)
     with open(os.path.join(share, "static-nodes.json"), "w") as f:
@@ -300,6 +308,8 @@ def main():
     p = sub.add_parser("genesis"); p.add_argument("--collected", required=True)
     p.add_argument("--extra-data", required=True); p.add_argument("--validators", type=int)
     p.add_argument("--alloc", help="JSON {address: {balance}} for pre-funded senders")
+    p.add_argument("--nodes", type=int, help="Besu nodes in static-nodes (default: validators)")
+    p.add_argument("--contract", help="JSON {address, code, storage}: validator contract")
     p.add_argument("--block-period", type=int, default=2)
     p.add_argument("--request-timeout", type=int, default=10)
     p.set_defaults(fn=cmd_genesis)

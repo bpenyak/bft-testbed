@@ -61,7 +61,17 @@ def presign(senders, count):
     return queue
 
 
-async def _send_stream(rate, t_start, t_end, senders, queue, endpoints, rng, max_inflight):
+def _factor(profile, dt):
+    """Rate factor at dt s after the start; profile = [[t_offset, factor], ...]."""
+    f = 1.0
+    for t_off, fac in profile or ():
+        if dt >= t_off:
+            f = fac
+    return f
+
+
+async def _send_stream(rate, t_start, t_end, senders, queue, endpoints, rng, max_inflight,
+                       profile=None):
     import aiohttp
     records, inflight = [], 0
     timeout = aiohttp.ClientTimeout(total=10)
@@ -99,6 +109,9 @@ async def _send_stream(rate, t_start, t_end, senders, queue, endpoints, rng, max
             delay = t_next - time.time()
             if delay > 0:
                 await asyncio.sleep(delay)
+            if profile and rng.random() >= _factor(profile, t_next - t_start):
+                t_next += rng.expovariate(rate)       # thinning: inhomogeneous Poisson
+                continue
             if inflight >= max_inflight:
                 records.append({"t_sched": t_next, "t_send": time.time(), "t_resp": None,
                                 "ok": False, "v": -1, "hash": "", "err": "gen_drop"})
@@ -129,14 +142,19 @@ def _write_csv(path, records):
                         int(r["ok"]), r["v"], r["hash"], r["err"]])
 
 
-def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_inflight, conn):
+def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_inflight, conn,
+                  profile=None):
     try:
-        queue = presign(senders, int(rate * duration * PRESIGN_MARGIN) + 100)
+        if profile:
+            mean_f = sum(_factor(profile, t + 0.5) for t in range(int(duration))) / max(1, int(duration))
+        else:
+            mean_f = 1.0
+        queue = presign(senders, int(rate * duration * mean_f * PRESIGN_MARGIN) + 100)
         conn.send(("ready", len(queue)))
         t_start = conn.recv()
         rng = random.Random(f"{seed}/{wid}/{t_start}")
         records = asyncio.run(_send_stream(rate, t_start, t_start + duration, senders, queue,
-                                           endpoints, rng, max_inflight))
+                                           endpoints, rng, max_inflight, profile))
         _write_csv(path, records)
         conn.send(("ok", [{"nonce": s.get("sent_nonce", s["nonce"] - 1) + 1,
                            "retired": s["retired"]} for s in senders]))
@@ -147,12 +165,13 @@ def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_infli
 
 
 def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
-             max_inflight=4000, lead_s=2.0, on_start=None):
+             max_inflight=4000, lead_s=2.0, on_start=None, profile=None):
     """Send Poisson(lam) for `duration` s; returns (t_start, worker CSV paths).
 
     `senders`: list of dicts {key, endpoint, nonce, retired}, updated in place.
     t_start is fixed after every worker has finished pre-signing; on_start(t_start)
-    is called before the stream begins.
+    is called before the stream begins. profile [[t_offset, factor], ...] scales the
+    rate piecewise (factor <= 1).
     """
     parts = [senders[w::processes] for w in range(processes)]
     procs, paths = [], []
@@ -161,7 +180,8 @@ def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
         parent, child = mp.Pipe()
         p = mp.Process(target=_worker_entry, args=(w, lam / processes, duration, parts[w],
                                                    endpoints, path, seed,
-                                                   max(1, max_inflight // processes), child))
+                                                   max(1, max_inflight // processes), child,
+                                                   profile))
         p.start()
         procs.append((p, parent, w))
         paths.append(path)

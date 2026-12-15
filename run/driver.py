@@ -156,6 +156,16 @@ def cmd_run(a):
     poller.start()
     cpu = CpuSampler()
     cpu.start()
+    controller = None
+    if cfg.get("adaptive"):
+        from controller import Controller
+        with open(os.path.join(share, "nodes.json")) as f:
+            nodes = json.load(f)                       # all Besu nodes: rank, address
+        controller = Controller(cfg, poller,
+                                {x["address"].lower(): f"http://{peers[x['rank']]}:8545"
+                                 for x in nodes},
+                                [x["address"] for x in sorted(nodes, key=lambda x: x["rank"])],
+                                observer, out)
 
     plan = load["steps"]
     phased = isinstance(plan, dict) and plan.get("mode") == "phased"
@@ -237,10 +247,17 @@ def cmd_run(a):
         # phases (baseline, fault, recovery, ...) line up with the fault schedule.
         lam, phases = plan["lambda"], plan["phases"]
         total = sum(p["duration_s"] for p in phases)
+        profile, off = [], 0
+        for p in phases:                       # optional per-phase rate_factor (E7)
+            profile.append([off, p.get("rate_factor", 1.0)])
+            off += p["duration_s"]
         log(f"phased run: lambda={lam}, {[p['name'] for p in phases]}, {total} s")
+        if controller is not None:
+            controller.start()
         t0, paths = loadgen.run_step(lam, total, senders, endpoints, tmp, "ph",
                                      load["processes"], cfg["seed"],
-                                     load.get("max_inflight", 4000), on_start=publish_start)
+                                     load.get("max_inflight", 4000), on_start=publish_start,
+                                     profile=profile if any(f != 1.0 for _, f in profile) else None)
         rows = loadgen.read_submissions(paths)
         drain(poller, rows, (t0 + total - phases[-1]["duration_s"], t0 + total),
               load["transition_s"], load.get("drain_max_s", 60))
@@ -254,7 +271,7 @@ def cmd_run(a):
             window = (t + ph.get("skip_s", 0), t + ph["duration_s"])
             t += ph["duration_s"]
             sub = [r for r in rows if window[0] <= r["t_sched"] <= window[1]]
-            ev = evaluate_step(lam, window, blocks, sub,
+            ev = evaluate_step(lam * ph.get("rate_factor", 1.0), window, blocks, sub,
                                dict(rule, stationarity_slack_s=rule.get("stationarity_slack_s", period)))
             ev.update({"step": k, "phase": ph["name"], "generator_lag_p99_s": lag99,
                        "generator_cpu": cpu.mean(*window),
@@ -323,6 +340,9 @@ def cmd_run(a):
     log(f"summary: {json.dumps(summary)}")
     tail = cfg.get("tail_s", 10)
     time.sleep(tail)                                  # observe recovery after the last step
+    if controller is not None:
+        controller.stop()
+        controller.join(timeout=30)
     poller.stop()
     open(os.path.join(share, "flags", "run_done"), "w").close()
 

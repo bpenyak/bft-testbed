@@ -63,15 +63,26 @@ def decode_extra(hexstr):
 
 
 # ---------------------------------------------------------------- slots
-def slots(blocks, period, request_timeout):
-    """Own proposer slots: dicts {t, addr, height, round, missed}."""
+def proposer_base(vals, prev_proposer):
+    """Index such that round r is proposed by vals[(base + 1 + r) % n]; a previous
+    proposer outside the set continues from the next greater address (Besu)."""
+    if prev_proposer in vals:
+        return vals.index(prev_proposer)
+    return sum(1 for v in vals if v < prev_proposer) - 1
+
+
+def slots(blocks, period, request_timeout, vals_at=None):
+    """Own proposer slots: dicts {t, addr, height, round, missed}. vals_at(height) gives
+    the sorted validator set of a height when it is not in extraData (contract mode)."""
     out, prev, consistent, checked = [], None, 0, 0
     for b in sorted(blocks, key=lambda x: x["number"]):
         vals, rnd = decode_extra(b["extra_data"])
+        if vals_at is not None:
+            vals = sorted(v.lower() for v in vals_at(b["number"]) or [])
         miner = b["miner"].lower()
-        if prev is not None and prev["miner"].lower() in vals:
+        if prev is not None and vals:
             n = len(vals)
-            base = vals.index(prev["miner"].lower())
+            base = proposer_base(vals, prev["miner"].lower())
             t0 = prev["timestamp"] + period
             for j in range(rnd):
                 out.append({"t": t0 + request_timeout * (2 ** (j + 1) - 1),
