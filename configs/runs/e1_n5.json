@@ -4,7 +4,7 @@
   "n": 5,
   "seed": 20270405,
   "target_rtt_ms": 80,
-  "run_timeout_s": 5400,
+  "run_timeout_s": 7200,
   "besu": {
     "block_period_s": 2,
     "request_timeout_s": 10,
@@ -26,15 +26,19 @@
         "step": 500,
         "max": 8000,
         "window_blocks": 15,
-        "warmup_s": 20
+        "warmup_s": 20,
+        "p95_stop_s": 15.0
       },
       "fine": {
         "start_frac": 0.85,
         "step_frac": 0.05,
-        "max_steps": 10,
+        "max_steps": 15,
         "window_blocks": 100,
         "warmup_s": 30,
-        "cooldown_s": 45
+        "cooldown_s": 90,
+        "recover_s": 60,
+        "recover_lambda": 500,
+        "extend_steps": 5
       }
     },
     "transition_s": 15,

@@ -1,6 +1,6 @@
 {
  "paused": false,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026).",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -169,6 +169,146 @@
   {
    "config": "e1_n6",
    "rep": 7
+  },
+  {
+   "config": "e1_n6",
+   "rep": 8
+  },
+  {
+   "config": "e1_n4",
+   "rep": 8
+  },
+  {
+   "config": "e1_n5",
+   "rep": 8
+  },
+  {
+   "config": "e1_n8",
+   "rep": 8
+  },
+  {
+   "config": "e1_n10",
+   "rep": 8
+  },
+  {
+   "config": "e1_n5",
+   "rep": 9
+  },
+  {
+   "config": "e1_n8",
+   "rep": 9
+  },
+  {
+   "config": "e1_n6",
+   "rep": 9
+  },
+  {
+   "config": "e1_n4",
+   "rep": 9
+  },
+  {
+   "config": "e1_n10",
+   "rep": 9
+  },
+  {
+   "config": "e1_n5",
+   "rep": 10
+  },
+  {
+   "config": "e1_n10",
+   "rep": 10
+  },
+  {
+   "config": "e1_n4",
+   "rep": 10
+  },
+  {
+   "config": "e1_n8",
+   "rep": 10
+  },
+  {
+   "config": "e1_n6",
+   "rep": 10
+  },
+  {
+   "config": "e1_n10",
+   "rep": 11
+  },
+  {
+   "config": "e1_n5",
+   "rep": 11
+  },
+  {
+   "config": "e1_n4",
+   "rep": 11
+  },
+  {
+   "config": "e1_n6",
+   "rep": 11
+  },
+  {
+   "config": "e1_n8",
+   "rep": 11
+  },
+  {
+   "config": "e1_n6",
+   "rep": 12
+  },
+  {
+   "config": "e1_n4",
+   "rep": 12
+  },
+  {
+   "config": "e1_n5",
+   "rep": 12
+  },
+  {
+   "config": "e1_n10",
+   "rep": 12
+  },
+  {
+   "config": "e1_n8",
+   "rep": 12
+  },
+  {
+   "config": "e1_n8",
+   "rep": 13
+  },
+  {
+   "config": "e1_n10",
+   "rep": 13
+  },
+  {
+   "config": "e1_n6",
+   "rep": 13
+  },
+  {
+   "config": "e1_n4",
+   "rep": 13
+  },
+  {
+   "config": "e1_n5",
+   "rep": 13
+  },
+  {
+   "config": "e1_n8",
+   "rep": 14
+  },
+  {
+   "config": "e1_n5",
+   "rep": 14
+  },
+  {
+   "config": "e1_n6",
+   "rep": 14
+  },
+  {
+   "config": "e1_n10",
+   "rep": 14
+  },
+  {
+   "config": "e1_n4",
+   "rep": 14
   },
   {
    "config": "e5_delay200_k1",

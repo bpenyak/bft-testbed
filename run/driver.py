@@ -288,31 +288,63 @@ def cmd_run(a):
             os.remove(p)
     elif isinstance(plan, dict) and plan.get("mode") == "adaptive":
         # Coarse search for the range (short windows), then fine steps of
-        # step_frac * L from start_frac * L, where L is the last coarse pass; TPSmax
-        # comes from the fine phase only (windows of >= 100 blocks, M1).
+        # step_frac * L from start_frac * L, where L is the last healthy coarse pass;
+        # TPSmax comes from the fine phase only (windows of >= 100 blocks, M1).
+        # Campaign failures 15.12.2026: coarse kept "passing" deep into overload
+        # (e1_n6#2 to λ=6000 with gen_ok=false), then fine never recovered; fine also
+        # hit max_steps still passing (e1_n8#3) → limited_by=not_reached → V5 false.
         c, fz = plan["coarse"], plan["fine"]
+        p95_stop = c.get("p95_stop_s", 15.0)
         last_ok, lam = None, c["start"]
         while lam <= c["max"]:
             ev = step(j, lam, "coarse", c["warmup_s"], c["window_blocks"])
             j += 1
-            if not ev["pass_cap"] or exhausted():
-                break
-            last_ok = lam
-            lam += c["step"]
-        base = last_ok or c["start"]
-        log(f"coarse range: last pass {last_ok}; fine steps of {fz['step_frac']} x {base}")
-        time.sleep(fz.get("cooldown_s", 30))
-        # Upwards from start_frac * L until the first failure; if already the first fine
-        # step fails (short coarse windows overrate L), downwards until the first pass.
-        # Either way the last two fine steps bracket TPSmax at adjacent 5 % levels.
-        fails, frac, sign = 0, fz["start_frac"], 1
-        for k in range(fz["max_steps"]):
-            lam = int(round(base * frac))
-            ev = step(j, lam, "fine", fz["warmup_s"], fz["window_blocks"])
-            j += 1
             if exhausted():
                 break
-            if k == 0 and not ev["pass_cap"]:
+            p95 = ev.get("latency_p95_s")
+            healthy = (ev["pass_cap"] and ev["generator_ok"]
+                       and p95 is not None and p95 < p95_stop)
+            if healthy:
+                last_ok = lam
+            # Stop once capacity, generator, or latency say we left the usable range;
+            # do not keep climbing on a short-window backlog that still "passes".
+            if (not ev["pass_cap"] or not ev["generator_ok"]
+                    or p95 is None or p95 >= p95_stop):
+                break
+            lam += c["step"]
+        base = last_ok or c["start"]
+        log(f"coarse range: last healthy pass {last_ok}; fine steps of {fz['step_frac']} x {base}")
+        cool = fz.get("cooldown_s", 90)
+        time.sleep(cool)
+        # Drain the tx pool at a light rate so fine windows are not dominated by
+        # backlog left from the coarse overshoot.
+        recover_lam = int(fz.get("recover_lambda", min(500, max(100, base // 5))))
+        recover_s = int(fz.get("recover_s", 60))
+        if recover_s > 0:
+            log(f"recover before fine: lambda={recover_lam} for {recover_s} s")
+            _, paths = loadgen.run_step(recover_lam, recover_s, senders, endpoints, tmp,
+                                        "recover", load["processes"], cfg["seed"],
+                                        load.get("max_inflight", 4000))
+            for p in paths:
+                os.remove(p)
+            time.sleep(load["transition_s"])
+        # Upwards from start_frac * L until the first failure; if the first fine step
+        # already fails, downwards until the first pass. Do not stop merely because
+        # max_steps is hit while still passing — keep going until a capacity fail or
+        # the coarse absolute max, so V5 gets limited_by=capacity.
+        fails, frac, sign = 0, fz["start_frac"], 1
+        max_steps = fz.get("max_steps", 20)
+        k = 0
+        while k < max_steps:
+            lam = int(round(base * frac))
+            if lam < c["start"] or lam > c["max"]:
+                break
+            ev = step(j, lam, "fine", fz["warmup_s"], fz["window_blocks"])
+            j += 1
+            k += 1
+            if exhausted():
+                break
+            if k == 1 and not ev["pass_cap"]:
                 sign = -1
             if sign < 0:
                 if ev["pass_cap"]:
@@ -321,6 +353,11 @@ def cmd_run(a):
                 fails += 1
                 if fails >= load.get("stop_after_fail", 1):
                     break
+            elif k >= max_steps and sign > 0:
+                # Still passing at the step budget: extend the budget rather than
+                # ending with not_reached (e1_n8#3).
+                max_steps += int(fz.get("extend_steps", 5))
+                log(f"fine still passing at step {k}; extending budget to {max_steps}")
             frac += sign * fz["step_frac"]
             if frac <= 0:
                 break
