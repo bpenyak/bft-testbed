@@ -1,0 +1,33 @@
+{
+ "name": null,
+ "experiment": null,
+ "n": null,
+ "summary": {},
+ "gates": {
+  "V1_mesh_rtt": false,
+  "V2_cpu_recorded": false,
+  "V3_generator": false,
+  "V4_clock_offset_lt_5ms": false,
+  "V5_limited_by_capacity": false,
+  "V6_all_validators_propose": false
+ },
+ "valid": false,
+ "nodes": {},
+ "clock_offset_ms": {},
+ "proposers_in_windows": [],
+ "spares": 8,
+ "faults": [],
+ "steps": [],
+ "config": "e1_n4",
+ "rep": 0,
+ "run_id": 49486188408,
+ "stored_utc": "2026-12-15T07:15:28Z",
+ "invalid_reason": [
+  "V1_mesh_rtt",
+  "V2_cpu_recorded",
+  "V3_generator",
+  "V4_clock_offset_lt_5ms",
+  "V5_limited_by_capacity",
+  "V6_all_validators_propose"
+ ]
+}
