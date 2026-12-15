@@ -73,12 +73,13 @@ def proposer_base(vals, prev_proposer):
 
 def slots(blocks, period, request_timeout, vals_at=None):
     """Own proposer slots: dicts {t, addr, height, round, missed}. vals_at(height) gives
-    the sorted validator set of a height when it is not in extraData (contract mode)."""
+    the validator set after a height when it is not in extraData (contract mode)."""
     out, prev, consistent, checked = [], None, 0, 0
     for b in sorted(blocks, key=lambda x: x["number"]):
         vals, rnd = decode_extra(b["extra_data"])
         if vals_at is not None:
-            vals = sorted(v.lower() for v in vals_at(b["number"]) or [])
+            # qbft_getValidatorsByBlockNumber(h) is the set that validates h + 1
+            vals = sorted(v.lower() for v in vals_at(b["number"] - 1) or [])
         miner = b["miner"].lower()
         if prev is not None and vals:
             n = len(vals)

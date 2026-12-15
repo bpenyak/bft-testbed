@@ -68,18 +68,17 @@ def analyse(run_dir):
     sent = [e for e in sw if e["event"] == "actuation_sent"]
     T = (epochs[-1]["t"] - epochs[0]["t"]) if len(epochs) > 1 else 0.0
     # epochs with the true faulty share above tau
-    over, missed, onset = 0, 0, None
+    over, missed = 0, 0
     for e in epochs:
         cur = valset(e["head"])
         bad = [a for a in cur if rank_of.get(a) in faulty_at(e["t"])]
         share = len(bad) / len(cur) if cur else 0.0
         if share > tau:
-            onset = onset if onset is not None else e["t"]
+            # the share last rose when the latest of the active faults began
+            onset = max(a for a2 in bad for (a, b, _) in iv[rank_of[a2]] if a <= e["t"] < b)
             if e["t"] - onset >= w * dt:
                 over += 1
                 missed += e["mode"] != "PROTECT"
-        else:
-            onset = None
     # recovery: onset of share > tau (truth) -> effective set without the faulty ones
     recov = []
     starts = sorted({a for lst in iv.values() for (a, _, _) in lst if a != float("-inf")})
