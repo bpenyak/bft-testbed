@@ -41,10 +41,10 @@
   "V2_cpu_recorded": true,
   "V3_generator": true,
   "V4_clock_offset_lt_5ms": true,
-  "V5_limited_by_capacity": true,
+  "V5_limited_by_capacity": false,
   "V6_all_validators_propose": true
  },
- "valid": true,
+ "valid": false,
  "nodes": {
   "0": {
    "role": "validator",
@@ -463,5 +463,6 @@
  "config": "e1_n8",
  "rep": 1,
  "run_id": 49506353677,
- "stored_utc": "2026-12-15T09:47:15Z"
+ "stored_utc": "2026-12-15T09:47:15Z",
+ "invalid_reason": "no fine step passed (coarse 15-block windows overrated L); re-evaluated with V5 requiring tpsmax_cap"
 }
