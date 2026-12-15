@@ -88,13 +88,36 @@ def cmd_up(a):
     log(f"mapping={mapping} azure={rec['azure']}")
     sig = Signal(BRANCH)
     sig.publish(f"j{job}", rec)
-    records = sig.wait(jobs, keepalive_sock=sock)
+    # The first node that sees `need` eligible records fixes the selection (atomic
+    # create); jobs that start later become spares, so nobody waits for all jobs.
+    deadline, last_ka, sel = time.time() + a.timeout_signal, 0.0, None
+    while time.time() < deadline:
+        if time.time() - last_ka > 15:
+            from rendezvous import STUN_SERVERS, stun
+            stun(sock, STUN_SERVERS[0])
+            last_ka = time.time()
+        records, sel = sig.poll()
+        if sel:
+            break
+        elig = sorted(r["job"] for r in records.values()
+                      if r["mapping"] == "endpoint_independent" and r["azure"] and r["ip"])
+        if len(elig) >= a.need:
+            sig.create("selection", {"selected": elig[:a.need],
+                                     "records": {str(r["job"]): r for r in records.values()}})
+            continue
+        if len(records) >= jobs:
+            break                              # everybody arrived, not enough eligible
+        time.sleep(5)
     sock.close()        # WireGuard takes over the same port and NAT mapping
 
-    by_job = {r["job"]: r for r in records.values()}
+    if sel:
+        by_job = {int(j): r for j, r in sel["records"].items()}
+        selected = sel["selected"]
+    else:
+        by_job = {r["job"]: r for r in sig.poll()[0].values()}
+        selected = []
     eligible = sorted(j for j, r in by_job.items()
                       if r["mapping"] == "endpoint_independent" and r["azure"] and r["ip"])
-    selected = eligible[:a.need]
     state = {"job": job, "jobs": jobs, "need": a.need, "records": by_job,
              "eligible": eligible, "selected": selected, "rank": -1}
     if len(selected) < a.need:
@@ -192,7 +215,8 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("up"); p.add_argument("--need", type=int, required=True)
-    p.add_argument("--timeout", type=int, default=120); p.set_defaults(fn=cmd_up)
+    p.add_argument("--timeout", type=int, default=120)
+    p.add_argument("--timeout-signal", type=int, default=900); p.set_defaults(fn=cmd_up)
     p = sub.add_parser("equalize"); p.add_argument("--target-rtt", type=float, required=True)
     p.set_defaults(fn=cmd_equalize)
     p = sub.add_parser("verify"); p.add_argument("--target-rtt", type=float, required=True)

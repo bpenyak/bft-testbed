@@ -5,9 +5,10 @@ An entry {config, rep} is
   active   if a run titled "config#rep" is queued or in progress;
   done     if results/<config>/r<rep>.json exists on branch campaign-data;
   skipped  if its config already has `need_valid` valid results (oversampling stop)
-           or two attempts ended without a stored result.
+           or MAX_ATTEMPTS attempts ended without a stored result.
 Entries are dispatched in queue order (looking at most LOOKAHEAD entries ahead) while
-the jobs of active runs plus the new run fit the 20-job concurrency limit.
+the job slots held by active runs plus the new run fit the 20-job concurrency limit;
+a new run takes all free slots, the surplus over its mesh size as spares.
 Env: GITHUB_TOKEN, GITHUB_REPOSITORY.  Dry run: orchestrate.py --dry
 """
 import base64
@@ -20,10 +21,13 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "run"))
-from plan import MAX_JOBS, job_count  # noqa: E402
+from plan import MAX_JOBS, mesh_size  # noqa: E402
 
 DATA = "campaign-data"
 LOOKAHEAD = 4
+MIN_SPARES = 2
+BIG_MESH = 9
+MAX_ATTEMPTS = 10          # runs without a mesh (too few eligible runners) store no result
 ACTIVE = {"queued", "in_progress", "waiting", "requested", "pending"}
 
 
@@ -65,6 +69,16 @@ def results(configs):
     return res
 
 
+def occupied(run):
+    """Job slots a queued/in-progress run holds now (planned size until its jobs exist)."""
+    st, r = gh("GET", f"/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
+    jobs = r["jobs"] if st == 200 and r else []
+    live = sum(1 for j in jobs if j["status"] in ACTIVE)
+    if any(j["name"].startswith("node") for j in jobs):
+        return live
+    return MAX_JOBS              # size unknown until the matrix exists (spares input)
+
+
 def load_cfg(name):
     with open(os.path.join(ROOT, "configs", "runs", f"{name}.json")) as f:
         return json.load(f)
@@ -84,14 +98,7 @@ def main(dry=False):
         titles.setdefault(r["display_title"], []).append(r)
     res = results(configs)
     valid = {c: sum(1 for (cc, _), v in res.items() if cc == c and v) for c in configs}
-    active_jobs = 0
-    for r in all_runs:
-        if r["status"] in ACTIVE and "#" in r["display_title"]:
-            name = r["display_title"].split("#")[0]
-            try:
-                active_jobs += job_count(load_cfg(name))
-            except OSError:
-                active_jobs += MAX_JOBS
+    active_jobs = sum(occupied(r) for r in all_runs if r["status"] in ACTIVE)
     print(f"active jobs: {active_jobs}; valid per config: {valid}")
 
     pending = []
@@ -103,25 +110,33 @@ def main(dry=False):
         need = q.get("need_valid", {}).get(e["config"])
         if need is not None and valid.get(e["config"], 0) >= need:
             continue
-        if sum(1 for r in rs if r["status"] == "completed") >= 2:
+        if sum(1 for r in rs if r["status"] == "completed") >= MAX_ATTEMPTS:
             continue
         pending.append(e)
     print(f"pending entries: {len(pending)}")
 
     for e in pending[:LOOKAHEAD]:
-        jobs = job_count(load_cfg(e["config"]))
-        if active_jobs + jobs > MAX_JOBS:
+        need = mesh_size(load_cfg(e["config"]))
+        free = MAX_JOBS - active_jobs - 2    # plan/report job and this orchestrator job
+        if free < need + MIN_SPARES:
+            if need >= BIG_MESH:
+                break                        # wait for slots rather than starve big meshes
             continue
-        print(f"dispatch {e['config']}#{e['rep']} ({jobs} jobs)")
+        # Spares leave within a minute or two, so a run gets all free slots as spares:
+        # this keeps runs feasible when many runners are ineligible.
+        spares = free - need
+        jobs = need + spares
+        print(f"dispatch {e['config']}#{e['rep']} ({need} + {spares} spares)")
         if dry:
-            active_jobs += jobs
+            active_jobs += jobs + 1
             continue
         st, _ = gh("POST", "/actions/workflows/run.yml/dispatches",
-                   {"ref": "main", "inputs": {"config": e["config"], "rep": str(e["rep"])}})
+                   {"ref": "main", "inputs": {"config": e["config"], "rep": str(e["rep"]),
+                                              "spares": str(spares)}})
         if st != 204:
             print(f"dispatch failed: HTTP {st}")
             break
-        active_jobs += jobs
+        active_jobs += jobs + 1
         title = f"{e['config']}#{e['rep']}"
         for _ in range(20):                       # make the run visible before going on
             time.sleep(6)

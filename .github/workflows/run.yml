@@ -17,6 +17,9 @@ on:
       rep:
         description: "Replicate number (seed offset)"
         default: "1"
+      spares:
+        description: "Spare runners (empty: default from the config size)"
+        default: ""
       besu_image:
         description: "Besu image (protocol: pinned digest)"
         default: "hyperledger/besu:24.12.0@sha256:3bc51efdbf9b335c20b94824028ea5c90bf572c79cef8f458cc2a4d80b603fa8"
@@ -35,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        run: python3 run/plan.py "configs/runs/${{ inputs.config }}.json" "${{ inputs.rep }}" >> "$GITHUB_OUTPUT"
+        run: python3 run/plan.py "configs/runs/${{ inputs.config }}.json" "${{ inputs.rep }}" "${{ inputs.spares }}" >> "$GITHUB_OUTPUT"
 
   node:
     needs: plan

@@ -167,6 +167,42 @@ class Signal:
             time.sleep(random.uniform(1, 3))   # 409: concurrent commit on the branch
         sys.exit("cannot publish signalling record")
 
+    def create(self, name, record):
+        """Create runs/<key>/<name>.json only if absent; True if this call created it."""
+        self._ensure_branch()
+        path = f"/contents/runs/{self.run_key}/{name}.json"
+        content = base64.b64encode(json.dumps(record).encode()).decode()
+        for _ in range(10):
+            st, _ = self._gh("PUT", path, {"message": f"{self.run_key} {name}",
+                                           "content": content, "branch": self.branch})
+            if st in (200, 201):
+                return True
+            if st == 422:                      # exists (no sha supplied)
+                return False
+            time.sleep(random.uniform(1, 3))   # 409: concurrent commit on the branch
+        return False
+
+    def read(self, name):
+        st, f = self._gh("GET", f"/contents/runs/{self.run_key}/{name}.json?ref={self.branch}")
+        if st != 200:
+            return None
+        return json.loads(base64.b64decode(f["content"]))
+
+    def poll(self):
+        """(job records present so far, selection or None); records are immutable, so cached."""
+        cache = self.__dict__.setdefault("_cache", {})
+        st, items = self._gh("GET", f"/contents/runs/{self.run_key}?ref={self.branch}")
+        if st != 200 or not isinstance(items, list):
+            return {r: v for r, v in cache.items() if r.startswith("j")}, None
+        names = {it["name"].removesuffix(".json"): it["path"] for it in items}
+        for name, path in names.items():
+            if name not in cache:
+                st, f = self._gh("GET", f"/contents/{path}?ref={self.branch}")
+                if st == 200:
+                    cache[name] = json.loads(base64.b64decode(f["content"]))
+        return ({r: v for r, v in cache.items() if r.startswith("j")},
+                cache.get("selection"))
+
     def read_all(self, n):
         st, items = self._gh("GET", f"/contents/runs/{self.run_key}?ref={self.branch}")
         if st != 200 or not isinstance(items, list) or len(items) < n:

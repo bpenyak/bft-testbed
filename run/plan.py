@@ -2,7 +2,7 @@
 """Plan job of run.yml: config -> matrix of jobs (n validators + standby + 1 generator
 + spares). Also used by the orchestrator to know how many jobs a run occupies.
 
-Usage: plan.py configs/runs/<name>.json [rep]  -> lines for $GITHUB_OUTPUT
+Usage: plan.py configs/runs/<name>.json [rep] [spares]  -> lines for $GITHUB_OUTPUT
 """
 import json
 import math
@@ -16,23 +16,26 @@ def mesh_size(cfg):
     return cfg["n"] + cfg.get("standby", 0) + 1
 
 
-def job_count(cfg):
-    need = mesh_size(cfg)
+def default_spares(cfg):
     # Share of ineligible runners (non-Azure pool, endpoint-dependent NAT) varies in
-    # time: 1 of 8 in nat-check, 3 of 7 in run 49312682418.
-    spares = cfg.get("spares", min(MAX_JOBS - need, max(3, math.ceil(0.5 * need))))
-    return need + spares
+    # time: 1 of 8 in nat-check, 3 of 7 in run 49312682418, 4 of 8 in 49486188408.
+    need = mesh_size(cfg)
+    return min(MAX_JOBS - need, max(3, math.ceil(0.5 * need)))
 
 
-def main(path, rep="1"):
+def job_count(cfg, spares=None):
+    return mesh_size(cfg) + (default_spares(cfg) if spares in (None, "") else int(spares))
+
+
+def main(path, rep="1", spares=""):
     with open(path) as f:
         cfg = json.load(f)
     for key in ("seed", "besu", "load", "pass_rule"):
         if key not in cfg:
             sys.exit(f"config lacks '{key}'")
-    jobs = job_count(cfg)
-    if jobs > MAX_JOBS:
-        sys.exit(f"{jobs} jobs exceed the concurrency limit {MAX_JOBS}")
+    jobs = min(job_count(cfg, spares), MAX_JOBS)
+    if jobs <= mesh_size(cfg):
+        sys.exit(f"{jobs} jobs leave no spare runner for a mesh of {mesh_size(cfg)}")
     timeout_min = int(cfg.get("run_timeout_s", 7200) / 60) + 30
     name = os.path.splitext(os.path.basename(path))[0]
     print(f"jobs={json.dumps(list(range(jobs)))}")

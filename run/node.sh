@@ -59,7 +59,9 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 3 ]; then
-  log "spare runner, not selected"; status selected false; exit 0
+  log "spare runner, not selected"; status selected false
+  GH_TOKEN="$GITHUB_TOKEN" gh workflow run campaign.yml -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
+  exit 0
 elif [ "$rc" -ne 0 ]; then
   status mesh false; exit 1
 fi

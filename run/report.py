@@ -70,7 +70,7 @@ def main(src, dst):
     summary = jload(os.path.join(gdir, "run_summary.json"), {}) if gdir else {}
     steps = jlines(os.path.join(gdir, "steps.jsonl")) if gdir else []
     cfg = jload(os.path.join(gdir, "config.json"), {}) if gdir else {}
-    need = cfg.get("n", 0) + 1
+    need = cfg.get("n", 0) + cfg.get("standby", 0) + 1
 
     rtt_ok = bool(nodes) and len(nodes) == need and all(
         v["rtt"].get("pass") for v in nodes.values())
@@ -104,7 +104,8 @@ def main(src, dst):
                                        .get("azure") or {}).get("location")}
                         for r, v in sorted(nodes.items())},
               "clock_offset_ms": offsets, "proposers_in_windows": sorted(proposers),
-              "spares": len(spares), "faults": faults, "steps": steps}
+              "spares": len(spares), "faults": faults, "steps": steps,
+              "no_mesh": not nodes}
     with open(os.path.join(dst, "report.json"), "w") as f:
         json.dump(report, f, indent=2)
 

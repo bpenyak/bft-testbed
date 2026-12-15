@@ -38,6 +38,10 @@ def main(report_path, config, rep, run_id):
             rec = json.load(f)
     except (OSError, ValueError):
         rec = {"valid": False, "invalid_reason": "no report (run failed before evaluation)"}
+    if rec.get("no_mesh"):
+        # Too few eligible runners: nothing was measured; the orchestrator retries the entry.
+        print(f"{config}#{rep}: no mesh formed, result not stored")
+        return
     rec.update({"config": config, "rep": int(rep), "run_id": int(run_id),
                 "stored_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     if not rec.get("valid") and "invalid_reason" not in rec:
