@@ -7,8 +7,8 @@ Validity gates evaluated here (notes/SUFFICIENCY.md, section 3):
   V3 generator healthy in all passed steps (no drops, CPU and lag below limits)
   V4 clock offset of every node < 5 ms (chronyc tracking)
   V5 TPSmax runs: limited_by_cap == capacity (D10) (others stay out of NNLS / LCB)
-  V6 every validator proposes blocks in the windows of passed steps (round-robin
-     proposer coverage, taken from the block `miner` field)
+  V6 every validator proposes blocks in the window of every passed measured step
+     (round-robin proposer coverage, taken from the block `miner` field)
 V5 and V6 are not evaluated for fault runs.
 Usage: report.py <dir with run-job-* artifacts> <out dir>
 """
@@ -80,11 +80,14 @@ def main(src, dst):
     offsets = {r: clock_offset_ms(os.path.join(src, v["dir"], "chrony.txt"))
                for r, v in nodes.items()}
     blocks = jlines(os.path.join(gdir, "blocks.jsonl")) if gdir else []
-    proposers = set()
+    proposers, coverage = set(), []
     for s in steps:
         if s["pass_cap"]:
             t0, t1 = s["window"]
-            proposers |= {b["miner"] for b in blocks if t0 <= b["timestamp"] <= t1}
+            got = {b["miner"] for b in blocks if t0 <= b["timestamp"] <= t1}
+            proposers |= got
+            if s.get("phase") != "coarse":
+                coverage.append(len(got))
     gates = {
         "V1_mesh_rtt": rtt_ok,
         "V2_cpu_recorded": bool(nodes) and all(v["cpu_model"] for v in nodes.values()),
@@ -92,7 +95,10 @@ def main(src, dst):
         "V4_clock_offset_lt_5ms": bool(offsets) and all(
             o is not None and abs(o) < 5 for o in offsets.values()),
         "V5_limited_by_capacity": summary.get("limited_by_cap") == "capacity",
-        "V6_all_validators_propose": len(proposers) == cfg.get("n"),
+        # per measured step: a validator that falls out of consensus mid-run (pilot
+        # 49487021822) must not pass on the union of the earlier steps
+        "V6_all_validators_propose": (len(proposers) == cfg.get("n") and
+                                      all(c == cfg.get("n") for c in coverage)),
     }
     if cfg.get("faults"):
         gates.pop("V5_limited_by_capacity")       # fault runs: fixed load, not TPSmax
