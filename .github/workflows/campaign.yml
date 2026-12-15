@@ -1,0 +1,27 @@
+# campaign -- keeps the experimental campaign running (campaign/orchestrate.py).
+# Woken every 10 minutes and by the end of every run; one instance at a time.
+name: campaign
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write           # dispatch run.yml
+
+concurrency:
+  group: campaign
+  cancel-in-progress: false
+
+jobs:
+  orchestrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dispatch next runs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 campaign/orchestrate.py

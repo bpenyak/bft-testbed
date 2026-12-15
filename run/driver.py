@@ -160,7 +160,6 @@ def cmd_run(a):
     time.sleep(max(0.0, t0 - time.time()))
 
     period = cfg["besu"]["block_period_s"]
-    window_s = load["window_blocks"] * period
     steps_path = os.path.join(out, "steps.jsonl")
     sub_file = gzip.open(os.path.join(out, "submissions.csv.gz"), "wt", newline="")
     sub_writer = csv.writer(sub_file)
@@ -168,7 +167,7 @@ def cmd_run(a):
                          "block", "err"])
     tmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "load")
     os.makedirs(tmp, exist_ok=True)
-    evaluated, fails = [], 0
+    evaluated = []
     pw = load.get("prewarm")
     if pw:
         # A cold JVM imports large blocks slowly and a high first step snowballs into
@@ -180,13 +179,14 @@ def cmd_run(a):
         for p in paths:
             os.remove(p)
         time.sleep(load["transition_s"])
-    for j, lam in enumerate(expand_steps(load)):
+    def step(j, lam, phase, warmup_s, window_blocks):
         head_before = poller.head()
-        log(f"step {j}: lambda={lam}")
-        t_step, paths = loadgen.run_step(lam, load["warmup_s"] + window_s, senders, endpoints,
+        window_s = window_blocks * period
+        log(f"step {j} ({phase}): lambda={lam}")
+        t_step, paths = loadgen.run_step(lam, warmup_s + window_s, senders, endpoints,
                                          tmp, f"s{j}", load["processes"], cfg["seed"],
                                          load.get("max_inflight", 4000))
-        window = (t_step + load["warmup_s"], t_step + load["warmup_s"] + window_s)
+        window = (t_step + warmup_s, t_step + warmup_s + window_s)
         rows = loadgen.read_submissions(paths)
         drained = drain(poller, rows, window, load["transition_s"], load.get("drain_max_s", 60))
         with poller.lock:
@@ -196,7 +196,7 @@ def cmd_run(a):
                            dict(rule, stationarity_slack_s=rule.get("stationarity_slack_s", period)))
         ev["drain_s"] = drained
         lags = sorted(r["t_send"] - r["t_sched"] for r in rows if not r["gen_drop"])
-        ev["step"] = j
+        ev["step"], ev["phase"] = j, phase
         ev["generator_lag_p99_s"] = lags[int(0.99 * (len(lags) - 1))] if lags else None
         ev["generator_cpu"] = cpu.mean(*window)
         ev["senders_retired"] = sum(1 for s in senders if s["retired"])
@@ -212,17 +212,62 @@ def cmd_run(a):
         for p in paths:
             os.remove(p)
         poller.prune_before(head_before)
-        if not ev["pass_cap"]:
-            fails += 1
-            if fails >= load.get("stop_after_fail", 1):
-                break
-        if ev["senders_retired"] > 0.5 * len(senders):
+        return ev
+
+    def exhausted():
+        if sum(1 for s in senders if s["retired"]) > 0.5 * len(senders):
             log("more than half of the senders retired: stopping")
-            break
+            return True
+        return False
+
+    plan = load["steps"]
+    j = 0
+    if isinstance(plan, dict) and plan.get("mode") == "adaptive":
+        # Coarse search for the range (short windows), then fine steps of
+        # step_frac * L from start_frac * L, where L is the last coarse pass; TPSmax
+        # comes from the fine phase only (windows of >= 100 blocks, M1).
+        c, fz = plan["coarse"], plan["fine"]
+        last_ok, lam = None, c["start"]
+        while lam <= c["max"]:
+            ev = step(j, lam, "coarse", c["warmup_s"], c["window_blocks"])
+            j += 1
+            if not ev["pass_cap"] or exhausted():
+                break
+            last_ok = lam
+            lam += c["step"]
+        base = last_ok or c["start"]
+        log(f"coarse range: last pass {last_ok}; fine steps of {fz['step_frac']} x {base}")
+        time.sleep(fz.get("cooldown_s", 30))
+        fails = 0
+        for k in range(fz["max_steps"]):
+            lam = int(round(base * (fz["start_frac"] + k * fz["step_frac"])))
+            ev = step(j, lam, "fine", fz["warmup_s"], fz["window_blocks"])
+            j += 1
+            if not ev["pass_cap"]:
+                fails += 1
+                if fails >= load.get("stop_after_fail", 1):
+                    break
+            if exhausted():
+                break
+    else:
+        fails = 0
+        for lam in expand_steps(load):
+            ev = step(j, lam, "fixed", load["warmup_s"], load["window_blocks"])
+            j += 1
+            if not ev["pass_cap"]:
+                fails += 1
+                if fails >= load.get("stop_after_fail", 1):
+                    break
+            if exhausted():
+                break
 
     sub_file.close()
-    gen_ok = all(e["generator_ok"] for e in evaluated if e["pass_cap"])
-    summary = summarize(evaluated, gen_ok)
+    measured = [e for e in evaluated if e["phase"] != "coarse"]
+    gen_ok = all(e["generator_ok"] for e in measured if e["pass_cap"])
+    summary = summarize(measured, gen_ok)
+    coarse = [e for e in evaluated if e["phase"] == "coarse"]
+    if coarse:
+        summary["coarse"] = summarize(coarse, True)
     summary.update({"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": n,
                     "seed": cfg["seed"], "t0": t0, "t_end": time.time(),
                     "excluded_endpoints": excluded, "poller_errors": poller.errors})

@@ -12,6 +12,20 @@ ROOT=$(cd "$HERE/.." && pwd)
 LIB=(python3 "$ROOT/infra/probe/probe_lib.py")
 MESH=(python3 "$ROOT/infra/net/mesh.py")
 : "${JOB_IDX:?}" "${JOBS:?}" "${CONFIG:?}" "${BESU_IMAGE:?}" "${OUT:?}"
+REP=${REP:-1}
+mkdir -p "$OUT"
+# Effective config of this replicate: seed offset and replicate tag.
+python3 - "$CONFIG" "$REP" "$OUT/config.json" <<'EOF'
+import json, os, sys
+src, rep, dst = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+c = json.load(open(src))
+c["config"] = os.path.splitext(os.path.basename(src))[0]
+c["rep"] = rep
+c["seed"] = c["seed"] + 1000 * rep
+c["name"] = f"{c['config']}#{rep}"
+json.dump(c, open(dst, "w"), indent=1)
+EOF
+CONFIG="$OUT/config.json"
 cfg() { python3 -c "import json,sys; c=json.load(open('$CONFIG')); print(eval(sys.argv[1], {}, {'c': c}))" "$1"; }
 NV=$(cfg 'c["n"]')
 NEED=$((NV + 1))
@@ -24,7 +38,6 @@ DATA="${RUNNER_TEMP:-/tmp}/besu-data"
 WORK="${RUNNER_TEMP:-/tmp}/work"
 mkdir -p "$OUT" "$SHARE/flags" "$DATA" "$WORK"
 chmod 777 "$DATA" "$WORK"
-cp "$CONFIG" "$OUT/config.json"
 
 log() { echo "[$(date -u +%H:%M:%S) j$JOB_IDX] $*"; }
 status() { echo "{\"stage\": \"$1\", \"ok\": $2, \"t\": $(date +%s)}" >> "$OUT/stages.jsonl"; }

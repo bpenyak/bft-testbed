@@ -1,27 +1,44 @@
 #!/usr/bin/env python3
-"""Plan job of run.yml: config -> matrix of jobs (n validators + 1 generator + spares).
+"""Plan job of run.yml: config -> matrix of jobs (n validators + standby + 1 generator
++ spares). Also used by the orchestrator to know how many jobs a run occupies.
 
-Usage: plan.py configs/runs/<name>.json  -> lines for $GITHUB_OUTPUT
+Usage: plan.py configs/runs/<name>.json [rep]  -> lines for $GITHUB_OUTPUT
 """
 import json
 import math
+import os
 import sys
 
 MAX_JOBS = 20
 
-with open(sys.argv[1]) as f:
-    cfg = json.load(f)
-need = cfg["n"] + 1
-# Share of ineligible runners (non-Azure pool, endpoint-dependent NAT) varies in time:
-# 1 of 8 in nat-check, 3 of 7 in run 49312682418.
-spares = cfg.get("spares", min(MAX_JOBS - need, max(3, math.ceil(0.5 * need))))
-jobs = need + spares
-if jobs > MAX_JOBS:
-    sys.exit(f"{jobs} jobs exceed the concurrency limit {MAX_JOBS}")
-for key in ("name", "seed", "besu", "load", "pass_rule"):
-    if key not in cfg:
-        sys.exit(f"config lacks '{key}'")
-timeout_min = int(cfg.get("run_timeout_s", 7200) / 60) + 30
-print(f"jobs={json.dumps(list(range(jobs)))}")
-print(f"timeout={timeout_min}")
-print(f"name={cfg['name']}")
+
+def mesh_size(cfg):
+    return cfg["n"] + cfg.get("standby", 0) + 1
+
+
+def job_count(cfg):
+    need = mesh_size(cfg)
+    # Share of ineligible runners (non-Azure pool, endpoint-dependent NAT) varies in
+    # time: 1 of 8 in nat-check, 3 of 7 in run 49312682418.
+    spares = cfg.get("spares", min(MAX_JOBS - need, max(3, math.ceil(0.5 * need))))
+    return need + spares
+
+
+def main(path, rep="1"):
+    with open(path) as f:
+        cfg = json.load(f)
+    for key in ("seed", "besu", "load", "pass_rule"):
+        if key not in cfg:
+            sys.exit(f"config lacks '{key}'")
+    jobs = job_count(cfg)
+    if jobs > MAX_JOBS:
+        sys.exit(f"{jobs} jobs exceed the concurrency limit {MAX_JOBS}")
+    timeout_min = int(cfg.get("run_timeout_s", 7200) / 60) + 30
+    name = os.path.splitext(os.path.basename(path))[0]
+    print(f"jobs={json.dumps(list(range(jobs)))}")
+    print(f"timeout={timeout_min}")
+    print(f"name={name}_r{rep}")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

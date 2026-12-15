@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rendezvous import PORT, Signal, azure_metadata, cpu_model, discover, local_ip, log  # noqa: E402
 
 SUBNET = "10.77.0"
-BRANCH = "mesh-signal"
+BRANCH = os.environ.get("SIGNAL_BRANCH", "mesh-signal")   # per run when runs overlap
 
 
 def env(name):

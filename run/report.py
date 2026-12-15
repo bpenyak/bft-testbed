@@ -119,12 +119,13 @@ def main(src, dst):
     md += ["", "| rank | role | CPU | region |", "|---|---|---|---|"]
     md += [f"| {r} | {x['role']} | {x['cpu_model']} | {x['region']} |"
            for r, x in report["nodes"].items()]
-    md += ["", "| lambda | offered | committed | p50 s | p95 s | p95 1st/2nd half s | reject "
-           "| gen ok | cap | L5 | reason |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    md += ["", "| phase | lambda | offered | committed | p50 s | p95 s | p95 1st/2nd half s "
+           "| reject | gen ok | cap | L5 | reason |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in steps:
         def fmt(x, nd=2):
             return "-" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
-        md.append(f"| {s['lambda']} | {fmt(s.get('offered_tps'), 1)} | "
+        md.append(f"| {s.get('phase', '')} | {s['lambda']} | {fmt(s.get('offered_tps'), 1)} | "
                   f"{fmt(s['committed_tps'], 1)} | {fmt(s['latency_p50_s'])} | "
                   f"{fmt(s['latency_p95_s'])} | {fmt(s.get('latency_p95_first_half_s'))} / "
                   f"{fmt(s.get('latency_p95_second_half_s'))} | {fmt(s['reject_share'], 4)} | "

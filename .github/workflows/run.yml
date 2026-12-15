@@ -1,8 +1,11 @@
-# run -- one experimental run = one workflow run (notes/EXPERIMENT_PROTOCOL.md, step 3).
-# The config in configs/runs/ fixes n, load steps, pass rule and faults. Mesh of
-# n+1 runners (n validators + load generator) plus spares, GitHub only (D2a).
-# The `report` job evaluates validity gates and deletes the signalling branch.
+# run -- one experimental run = one workflow run (notes/EXPERIMENT_PROTOCOL.md).
+# The config in configs/runs/ fixes n, load steps, pass rule and faults; `rep` is the
+# replicate number (seed offset). Mesh of n+1 runners (+ standby) plus spares, GitHub
+# only (D2a). Runs may overlap: each has its own signalling branch. The `report` job
+# evaluates validity gates, stores the result on branch `campaign-data` and wakes the
+# campaign orchestrator (campaign.yml).
 name: run
+run-name: "${{ inputs.config }}#${{ inputs.rep }}"
 
 on:
   workflow_dispatch:
@@ -11,16 +14,16 @@ on:
         description: "Run config file in configs/runs/ (without .json)"
         required: true
         default: "pilot_e1_n4"
+      rep:
+        description: "Replicate number (seed offset)"
+        default: "1"
       besu_image:
         description: "Besu image (protocol: pinned digest)"
         default: "hyperledger/besu:24.12.0@sha256:3bc51efdbf9b335c20b94824028ea5c90bf572c79cef8f458cc2a4d80b603fa8"
 
 permissions:
-  contents: write          # signalling records on branch mesh-signal
-
-concurrency:
-  group: testbed
-  cancel-in-progress: false
+  contents: write          # signalling branch, campaign-data branch
+  actions: write           # wake the orchestrator
 
 jobs:
   plan:
@@ -32,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        run: python3 run/plan.py "configs/runs/${{ inputs.config }}.json" >> "$GITHUB_OUTPUT"
+        run: python3 run/plan.py "configs/runs/${{ inputs.config }}.json" "${{ inputs.rep }}" >> "$GITHUB_OUTPUT"
 
   node:
     needs: plan
@@ -46,7 +49,9 @@ jobs:
       JOB_IDX: ${{ matrix.job }}
       JOBS: ${{ strategy.job-total }}
       CONFIG: configs/runs/${{ inputs.config }}.json
+      REP: ${{ inputs.rep }}
       RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      SIGNAL_BRANCH: mesh-signal-${{ github.run_id }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BESU_IMAGE: ${{ inputs.besu_image }}
       OUT: ${{ github.workspace }}/out
@@ -88,12 +93,23 @@ jobs:
           python3 run/report.py jobs report
           cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Store result on campaign-data
+        if: always()
+        run: |
+          python3 run/store_result.py report/report.json \
+            "${{ inputs.config }}" "${{ inputs.rep }}" "${{ github.run_id }}"
+
       - name: Delete signalling branch
         if: always()
-        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/mesh-signal" || true
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/mesh-signal-${{ github.run_id }}" || true
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: run-report-${{ needs.plan.outputs.name }}
           path: report/
           retention-days: 90
+
+      - name: Wake orchestrator
+        if: always()
+        run: gh workflow run campaign.yml -R "${{ github.repository }}" || true

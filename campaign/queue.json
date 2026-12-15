@@ -1,0 +1,153 @@
+{
+ "paused": true,
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid (SUFFICIENCY.md, 4)",
+ "need_valid": {
+  "e1_n4": 5,
+  "e1_n5": 5,
+  "e1_n6": 5,
+  "e1_n8": 5,
+  "e1_n10": 5
+ },
+ "entries": [
+  {
+   "config": "e1_n4",
+   "rep": 1
+  },
+  {
+   "config": "e1_n10",
+   "rep": 1
+  },
+  {
+   "config": "e1_n6",
+   "rep": 1
+  },
+  {
+   "config": "e1_n8",
+   "rep": 1
+  },
+  {
+   "config": "e1_n5",
+   "rep": 1
+  },
+  {
+   "config": "e1_n10",
+   "rep": 2
+  },
+  {
+   "config": "e1_n6",
+   "rep": 2
+  },
+  {
+   "config": "e1_n4",
+   "rep": 2
+  },
+  {
+   "config": "e1_n8",
+   "rep": 2
+  },
+  {
+   "config": "e1_n5",
+   "rep": 2
+  },
+  {
+   "config": "e1_n5",
+   "rep": 3
+  },
+  {
+   "config": "e1_n8",
+   "rep": 3
+  },
+  {
+   "config": "e1_n6",
+   "rep": 3
+  },
+  {
+   "config": "e1_n4",
+   "rep": 3
+  },
+  {
+   "config": "e1_n10",
+   "rep": 3
+  },
+  {
+   "config": "e1_n6",
+   "rep": 4
+  },
+  {
+   "config": "e1_n5",
+   "rep": 4
+  },
+  {
+   "config": "e1_n10",
+   "rep": 4
+  },
+  {
+   "config": "e1_n8",
+   "rep": 4
+  },
+  {
+   "config": "e1_n4",
+   "rep": 4
+  },
+  {
+   "config": "e1_n5",
+   "rep": 5
+  },
+  {
+   "config": "e1_n6",
+   "rep": 5
+  },
+  {
+   "config": "e1_n4",
+   "rep": 5
+  },
+  {
+   "config": "e1_n8",
+   "rep": 5
+  },
+  {
+   "config": "e1_n10",
+   "rep": 5
+  },
+  {
+   "config": "e1_n5",
+   "rep": 6
+  },
+  {
+   "config": "e1_n10",
+   "rep": 6
+  },
+  {
+   "config": "e1_n4",
+   "rep": 6
+  },
+  {
+   "config": "e1_n6",
+   "rep": 6
+  },
+  {
+   "config": "e1_n8",
+   "rep": 6
+  },
+  {
+   "config": "e1_n8",
+   "rep": 7
+  },
+  {
+   "config": "e1_n4",
+   "rep": 7
+  },
+  {
+   "config": "e1_n5",
+   "rep": 7
+  },
+  {
+   "config": "e1_n10",
+   "rep": 7
+  },
+  {
+   "config": "e1_n6",
+   "rep": 7
+  }
+ ]
+}
