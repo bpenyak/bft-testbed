@@ -12,6 +12,9 @@ to the run start t0 (published by the driver in run_start.json).
   delay/loss  netem on the per-peer classes of mesh.py: base equalisation delay
               + `extra_ms`, and/or `loss_pct`, towards validator peers only
   clock_skew  applied by node.sh at Besu start (faketime); logged here only
+  leader_isolation  DoS on the current leader: whenever this validator is the round-0
+              proposer of the next height, drop its P2P for `hold_s` (once per height);
+              each isolation is logged as apply/revert of type `silent`
 
 Every action and its revert are written to faults.jsonl; SIGTERM reverts all.
 Usage: faults.py --config CFG --rank R --n N --start-file F --mesh F --out DIR
@@ -24,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 CHAIN = "TBFAULT"
 P2P_PORT = "30303"
@@ -32,6 +36,14 @@ SUBNET = "10.77.0"
 
 def wg_ip(rank):
     return f"{SUBNET}.{rank + 1}"
+
+
+def rpc(url, method, params):
+    req = urllib.request.Request(url, data=json.dumps(
+        {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=2) as r:
+        return json.loads(r.read())["result"]
 
 
 def sh(*args, check=False):
@@ -121,6 +133,9 @@ class Executor:
         end = start + f["duration_s"] if f.get("duration_s") else None
         if halt.wait(max(0.0, start - time.time())):
             return
+        if f["type"] == "leader_isolation":
+            self.isolate_leader(f, end, halt)
+            return
         if f["type"] == "flapping":
             half = f["period_s"] / 2
             silent = dict(f, type="silent")
@@ -138,6 +153,30 @@ class Executor:
         halt.wait(max(0.0, end - time.time()))
         if f in self.active:
             self.revert(f)
+
+    def isolate_leader(self, f, end, halt):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "analysis"))
+        from detector import decode_extra
+        me = open(os.path.join(self.a.out, "address")).read().strip().lower()
+        url = f"http://{wg_ip(self.a.rank)}:8545"
+        silent = dict(f, type="silent")
+        done = set()
+        while not halt.is_set() and (end is None or time.time() < end):
+            try:
+                b = rpc(url, "eth_getBlockByNumber", ["latest", False])
+                vals, _ = decode_extra(b["extraData"])
+                nxt = vals[(vals.index(b["miner"].lower()) + 1) % len(vals)]
+                h = int(b["number"], 16) + 1
+            except Exception:
+                halt.wait(0.5)
+                continue
+            if nxt == me and h not in done:
+                done.add(h)
+                self.apply(silent)
+                halt.wait(f.get("hold_s", 12))
+                self.revert(silent)
+            halt.wait(0.25)
 
     def revert_all(self):
         for f in list(self.active):

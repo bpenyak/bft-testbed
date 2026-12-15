@@ -4,6 +4,7 @@
 An entry {config, rep} is
   active   if a run titled "config#rep" is queued or in progress;
   done     if results/<config>/r<rep>.json exists on branch campaign-data;
+  waiting  if it `requires` a config that has not yet reached its `need_valid`;
   skipped  if its config already has `need_valid` valid results (oversampling stop)
            or MAX_ATTEMPTS attempts ended without a stored result.
 Entries are dispatched in queue order (looking at most LOOKAHEAD entries ahead) while
@@ -111,6 +112,9 @@ def main(dry=False):
         if need is not None and valid.get(e["config"], 0) >= need:
             continue
         if sum(1 for r in rs if r["status"] == "completed") >= MAX_ATTEMPTS:
+            continue
+        req = e.get("requires")              # lambda of fault runs comes from E1 results
+        if req and valid.get(req, 0) < q.get("need_valid", {}).get(req, 1):
             continue
         pending.append(e)
     print(f"pending entries: {len(pending)}")

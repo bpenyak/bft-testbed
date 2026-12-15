@@ -147,11 +147,12 @@ def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_infli
 
 
 def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
-             max_inflight=4000, lead_s=2.0):
+             max_inflight=4000, lead_s=2.0, on_start=None):
     """Send Poisson(lam) for `duration` s; returns (t_start, worker CSV paths).
 
     `senders`: list of dicts {key, endpoint, nonce, retired}, updated in place.
-    t_start is fixed after every worker has finished pre-signing.
+    t_start is fixed after every worker has finished pre-signing; on_start(t_start)
+    is called before the stream begins.
     """
     parts = [senders[w::processes] for w in range(processes)]
     procs, paths = [], []
@@ -174,6 +175,8 @@ def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
             p.terminate()
         raise RuntimeError(f"load workers failed while signing: {errors}")
     t_start = time.time() + lead_s
+    if on_start is not None:
+        on_start(t_start)
     for _, parent, _ in procs:
         parent.send(t_start)
     for p, parent, w in procs:

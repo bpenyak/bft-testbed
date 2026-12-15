@@ -97,6 +97,11 @@ def main(src, dst):
     if cfg.get("faults"):
         gates.pop("V5_limited_by_capacity")       # fault runs: fixed load, not TPSmax
         gates.pop("V6_all_validators_propose")
+        base = [s for s in steps if s.get("phase") == "baseline"]
+        gates["V3_generator"] = bool(base) and all(s["generator_ok"] for s in base)
+        applied = {(e["rank"], e["id"]) for e in faults if e["event"] in ("apply", "configured")}
+        expected = {(r, i) for i, f in enumerate(cfg["faults"]) for r in f["ranks"]}
+        gates["V8_faults_applied"] = expected <= applied
     report = {"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": cfg.get("n"),
               "summary": summary, "gates": gates, "valid": all(gates.values()),
               "nodes": {r: {"role": v["role"], "cpu_model": v["cpu_model"],

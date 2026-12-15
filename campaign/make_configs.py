@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Generate the fault-run configs (E4, E5-core; notes/EXPERIMENT_PROTOCOL.md 4b) and
+append their entries to campaign/queue.json (block-randomised, after E1).
+
+Load: one Poisson stream at lambda = 0.5 * median TPSmax_cap(n) of the valid E1 runs
+(resolved by run/node.sh from branch campaign-data), split into phases.
+Fault ranks are the highest ranks; rank 0 stays healthy as the block observer.
+"""
+import json
+import os
+import random
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CFG = os.path.join(ROOT, "configs", "runs")
+
+BESU = {"block_period_s": 2, "request_timeout_s": 10,
+        "extra_flags": ["--tx-pool-layer-max-capacity=400000000"]}
+RULE = {"committed_ratio_min": 0.95, "p95_latency_max_s": 5.0, "reject_share_max": 0.01}
+
+
+def load(n, phases, exclude=True):
+    return {"senders": 6000, "processes": 3,
+            "prewarm": {"lambda": 300, "duration_s": 60},
+            "steps": {"mode": "phased", "lambda_frac": 0.5, "lambda_from": f"e1_n{n}",
+                      "phases": phases},
+            "transition_s": 15, "drain_max_s": 120, "max_inflight": 9000,
+            "exclude_faulty_endpoints": exclude,
+            "generator_cpu_max": 0.5, "generator_lag_max_s": 0.05}
+
+
+def write(name, cfg):
+    with open(os.path.join(CFG, f"{name}.json"), "w") as f:
+        json.dump(cfg, f, indent=1)
+        f.write("\n")
+
+
+def e4():
+    names = []
+    for n in (4, 5, 6, 8, 10):
+        f = (n - 1) // 3
+        phases = [{"name": "baseline", "duration_s": 120},
+                  {"name": f"crash_k{f}", "duration_s": 300, "skip_s": 30},
+                  {"name": f"recover_k{f}", "duration_s": 240, "skip_s": 30},
+                  {"name": f"crash_k{f + 1}", "duration_s": 300, "skip_s": 30},
+                  {"name": f"recover_k{f + 1}", "duration_s": 420}]
+        name = f"e4_n{n}"
+        write(name, {
+            "experiment": "E4",
+            "purpose": "crash of k=f validators (liveness kept) then k=f+1 (halt) and recovery",
+            "n": n, "seed": 20270500 + n, "target_rtt_ms": 80, "run_timeout_s": 3000,
+            "besu": BESU, "load": load(n, phases), "pass_rule": RULE,
+            "faults": [
+                {"type": "crash", "ranks": list(range(n - f, n)), "at_s": 120, "duration_s": 300},
+                {"type": "crash", "ranks": list(range(n - f - 1, n)), "at_s": 660,
+                 "duration_s": 300}],
+            "tail_s": 30})
+        names.append(name)
+    return names
+
+
+def e5():
+    phases = [{"name": "baseline", "duration_s": 150},
+              {"name": "fault", "duration_s": 720, "skip_s": 30},
+              {"name": "recovery", "duration_s": 210}]
+    at, dur = 150, 720
+    allr = list(range(10))
+    cells = {
+        "e5_silent_k1": (10, [{"type": "silent", "ranks": [9]}], True),
+        "e5_silent_k3": (10, [{"type": "silent", "ranks": [7, 8, 9]}], True),
+        "e5_silent_k4": (10, [{"type": "silent", "ranks": [6, 7, 8, 9]}], True),
+        "e5_loss25_k1": (10, [{"type": "loss", "loss_pct": 25, "ranks": [9]}], True),
+        "e5_loss25_k3": (10, [{"type": "loss", "loss_pct": 25, "ranks": [7, 8, 9]}], True),
+        "e5_delay200_k1": (10, [{"type": "delay", "extra_ms": 200, "ranks": [9]}], True),
+        "e5_selective_k1": (10, [{"type": "selective", "ranks": [9],
+                                  "targets": [1, 2, 3, 4]}], True),
+        "e5_leader_iso": (10, [{"type": "leader_isolation", "ranks": allr, "hold_s": 12}], False),
+        "e5_partition55": (10, [{"type": "partition", "ranks": allr,
+                                 "groups": [allr[:5], allr[5:]]}], False),
+        "e5_flap20_k1": (10, [{"type": "flapping", "period_s": 20, "ranks": [9]}], True),
+        "e5_skew5_k1": (10, [{"type": "clock_skew", "offset_s": 5, "ranks": [9]}], True),
+        "e5n6_silent_k1": (6, [{"type": "silent", "ranks": [5]}], True),
+        "e5n6_silent_k2": (6, [{"type": "silent", "ranks": [4, 5]}], True),
+    }
+    names = []
+    for i, (name, (n, faults, excl)) in enumerate(cells.items()):
+        for f in faults:
+            if f["type"] != "clock_skew":
+                f.update({"at_s": at, "duration_s": dur})
+        write(name, {
+            "experiment": "E5", "purpose": "E5-core cell (protocol 4b); labels for E6",
+            "n": n, "seed": 20270600 + i, "target_rtt_ms": 80, "run_timeout_s": 2700,
+            "besu": BESU, "load": load(n, phases, excl), "pass_rule": RULE,
+            "faults": faults, "tail_s": 30})
+        names.append(name)
+    return names
+
+
+def main():
+    qpath = os.path.join(ROOT, "campaign", "queue.json")
+    q = json.load(open(qpath))
+    have = {(e["config"], e["rep"]) for e in q["entries"]}
+    rng = random.Random(20270501)
+    new = []
+    names = e4() + e5()
+    for rep in range(1, 5):                  # 3 valid needed, one start in reserve
+        block = [{"config": c, "rep": rep, "requires": "e1_n" + str(json.load(
+            open(os.path.join(CFG, f"{c}.json")))["n"])} for c in names]
+        rng.shuffle(block)
+        new += [e for e in block if (e["config"], e["rep"]) not in have]
+    q["entries"] += new
+    for c in names:
+        q["need_valid"][c] = 3
+    q["comment"] = ("E1+E2 block-randomised: 7 starts per n, stop at 5 valid; then E4/E5-core "
+                    "block-randomised: 4 starts per config, stop at 3 valid (SUFFICIENCY.md, 4)")
+    with open(qpath, "w") as f:
+        json.dump(q, f, indent=1)
+        f.write("\n")
+    print(f"{len(names)} configs, {len(new)} new queue entries")
+
+
+if __name__ == "__main__":
+    main()

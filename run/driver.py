@@ -52,7 +52,10 @@ def expand_steps(load):
 
 
 def faulty_ranks(cfg):
-    return sorted({r for f in cfg.get("faults", []) for r in f.get("ranks", [])})
+    # Faults that hit every validator (leader isolation, partition) exclude nobody.
+    return sorted({r for f in cfg.get("faults", [])
+                   if f["type"] not in ("leader_isolation", "partition")
+                   for r in f.get("ranks", [])})
 
 
 def cmd_senders(a):
@@ -154,10 +157,18 @@ def cmd_run(a):
     cpu = CpuSampler()
     cpu.start()
 
+    plan = load["steps"]
+    phased = isinstance(plan, dict) and plan.get("mode") == "phased"
+
+    def publish_start(t):
+        # Fault schedules (faults.py on the validators) count from t0.
+        atomic_json(os.path.join(share, "run_start.json"), {"t0": t, "config": cfg.get("name")})
+        log(f"run start t0={t:.3f}")
+
     t0 = time.time() + 5
-    atomic_json(os.path.join(share, "run_start.json"), {"t0": t0, "config": cfg.get("name")})
-    log(f"run start t0={t0:.3f}")
-    time.sleep(max(0.0, t0 - time.time()))
+    if not phased:
+        publish_start(t0)
+        time.sleep(max(0.0, t0 - time.time()))
 
     period = cfg["besu"]["block_period_s"]
     steps_path = os.path.join(out, "steps.jsonl")
@@ -220,9 +231,45 @@ def cmd_run(a):
             return True
         return False
 
-    plan = load["steps"]
     j = 0
-    if isinstance(plan, dict) and plan.get("mode") == "adaptive":
+    if phased:
+        # One continuous Poisson stream at fixed lambda; t0 = stream start, so the
+        # phases (baseline, fault, recovery, ...) line up with the fault schedule.
+        lam, phases = plan["lambda"], plan["phases"]
+        total = sum(p["duration_s"] for p in phases)
+        log(f"phased run: lambda={lam}, {[p['name'] for p in phases]}, {total} s")
+        t0, paths = loadgen.run_step(lam, total, senders, endpoints, tmp, "ph",
+                                     load["processes"], cfg["seed"],
+                                     load.get("max_inflight", 4000), on_start=publish_start)
+        rows = loadgen.read_submissions(paths)
+        drain(poller, rows, (t0 + total - phases[-1]["duration_s"], t0 + total),
+              load["transition_s"], load.get("drain_max_s", 60))
+        with poller.lock:
+            blocks = list(poller.blocks.values())
+        write_submissions(rows, poller, lam, 0, sub_writer)
+        lags = sorted(r["t_send"] - r["t_sched"] for r in rows if not r["gen_drop"])
+        lag99 = lags[int(0.99 * (len(lags) - 1))] if lags else None
+        t = t0
+        for k, ph in enumerate(phases):
+            window = (t + ph.get("skip_s", 0), t + ph["duration_s"])
+            t += ph["duration_s"]
+            sub = [r for r in rows if window[0] <= r["t_sched"] <= window[1]]
+            ev = evaluate_step(lam, window, blocks, sub,
+                               dict(rule, stationarity_slack_s=rule.get("stationarity_slack_s", period)))
+            ev.update({"step": k, "phase": ph["name"], "generator_lag_p99_s": lag99,
+                       "generator_cpu": cpu.mean(*window),
+                       "senders_retired": sum(1 for s in senders if s["retired"])})
+            ev["generator_ok"] = (ev["gen_drops"] == 0 and ev["offered_within_4sigma"]
+                                  and (ev["generator_cpu"] or 0) < load.get("generator_cpu_max", 0.5)
+                                  and (lag99 or 0) < load.get("generator_lag_max_s", 0.05))
+            evaluated.append(ev)
+            with open(steps_path, "a") as f:
+                f.write(json.dumps(ev) + "\n")
+            log(f"phase {ph['name']}: committed={ev['committed_tps']} p95={ev['latency_p95_s']} "
+                f"ratio={ev['committed_ratio']}")
+        for p in paths:
+            os.remove(p)
+    elif isinstance(plan, dict) and plan.get("mode") == "adaptive":
         # Coarse search for the range (short windows), then fine steps of
         # step_frac * L from start_frac * L, where L is the last coarse pass; TPSmax
         # comes from the fine phase only (windows of >= 100 blocks, M1).

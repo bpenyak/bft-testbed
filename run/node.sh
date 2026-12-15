@@ -23,6 +23,26 @@ c["config"] = os.path.splitext(os.path.basename(src))[0]
 c["rep"] = rep
 c["seed"] = c["seed"] + 1000 * rep
 c["name"] = f"{c['config']}#{rep}"
+steps = c["load"]["steps"]
+if isinstance(steps, dict) and "lambda_frac" in steps:
+    # lambda = frac * median TPSmax_cap of the valid E1 runs (branch campaign-data)
+    import base64, statistics, urllib.request
+    def gh(path):
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{path}?ref=campaign-data",
+            headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                     "Accept": "application/vnd.github+json"})
+        return json.loads(urllib.request.urlopen(req, timeout=30).read())
+    caps = []
+    for it in gh(f"results/{steps['lambda_from']}"):
+        r = json.loads(base64.b64decode(gh(it["path"])["content"]))
+        if r.get("valid") and (r.get("summary") or {}).get("tpsmax_cap"):
+            caps.append(r["summary"]["tpsmax_cap"])
+    if not caps:
+        sys.exit(f"no valid results of {steps['lambda_from']} to set lambda")
+    steps["tpsmax_ref"] = statistics.median(caps)
+    steps["tpsmax_ref_runs"] = len(caps)
+    steps["lambda"] = int(round(steps["lambda_frac"] * steps["tpsmax_ref"]))
 json.dump(c, open(dst, "w"), indent=1)
 EOF
 CONFIG="$OUT/config.json"
@@ -95,6 +115,7 @@ if [ "$IDX" -lt "$NV" ]; then
   besu --data-path=/data public-key export --to=/data/key.pub >/dev/null
   besu --data-path=/data public-key export-address --to=/data/address >/dev/null
   cp "$DATA/key.pub" "$DATA/address" "$SHARE/"
+  cp "$DATA/address" "$OUT/address"          # public: maps rank -> validator (E6 truth)
 else
   ROLE=generator
   python3 -m venv "$WORK/venv"

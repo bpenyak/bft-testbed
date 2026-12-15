@@ -1,0 +1,88 @@
+{
+ "experiment": "E4",
+ "purpose": "crash of k=f validators (liveness kept) then k=f+1 (halt) and recovery",
+ "n": 10,
+ "seed": 20270510,
+ "target_rtt_ms": 80,
+ "run_timeout_s": 3000,
+ "besu": {
+  "block_period_s": 2,
+  "request_timeout_s": 10,
+  "extra_flags": [
+   "--tx-pool-layer-max-capacity=400000000"
+  ]
+ },
+ "load": {
+  "senders": 6000,
+  "processes": 3,
+  "prewarm": {
+   "lambda": 300,
+   "duration_s": 60
+  },
+  "steps": {
+   "mode": "phased",
+   "lambda_frac": 0.5,
+   "lambda_from": "e1_n10",
+   "phases": [
+    {
+     "name": "baseline",
+     "duration_s": 120
+    },
+    {
+     "name": "crash_k3",
+     "duration_s": 300,
+     "skip_s": 30
+    },
+    {
+     "name": "recover_k3",
+     "duration_s": 240,
+     "skip_s": 30
+    },
+    {
+     "name": "crash_k4",
+     "duration_s": 300,
+     "skip_s": 30
+    },
+    {
+     "name": "recover_k4",
+     "duration_s": 420
+    }
+   ]
+  },
+  "transition_s": 15,
+  "drain_max_s": 120,
+  "max_inflight": 9000,
+  "exclude_faulty_endpoints": true,
+  "generator_cpu_max": 0.5,
+  "generator_lag_max_s": 0.05
+ },
+ "pass_rule": {
+  "committed_ratio_min": 0.95,
+  "p95_latency_max_s": 5.0,
+  "reject_share_max": 0.01
+ },
+ "faults": [
+  {
+   "type": "crash",
+   "ranks": [
+    7,
+    8,
+    9
+   ],
+   "at_s": 120,
+   "duration_s": 300
+  },
+  {
+   "type": "crash",
+   "ranks": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "at_s": 660,
+   "duration_s": 300
+  }
+ ],
+ "tail_s": 30
+}
