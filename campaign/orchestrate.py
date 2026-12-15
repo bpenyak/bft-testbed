@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(ROOT, "run"))
 from plan import MAX_JOBS, mesh_size  # noqa: E402
 
 DATA = "campaign-data"
-LOOKAHEAD = 4
+LOOKAHEAD = 16
 MIN_SPARES = 2
 BIG_MESH = 9
 MAX_ATTEMPTS = 10          # runs without a mesh (too few eligible runners) store no result
@@ -121,13 +121,31 @@ def main(dry=False):
         pending.append(e)
     print(f"pending entries: {len(pending)}")
 
-    for e in pending[:LOOKAHEAD]:
-        need = mesh_size(load_cfg(e["config"]))
+    # Prefer runs that fit now. A large mesh that does not fit is deferred (not a hard
+    # stop): otherwise one e1_n10 ahead of smaller E1 entries serialises the campaign
+    # to a single run while half the job slots sit free (observed 15.12.2026).
+    # When several fit, take the largest first so n=10 is not starved by n=4 fills.
+    deferred_big = 0
+    while True:
         free = MAX_JOBS - active_jobs - 2    # plan/report job and this orchestrator job
-        if free < need + MIN_SPARES:
-            if need >= BIG_MESH:
-                break                        # wait for slots rather than starve big meshes
-            continue
+        if free < MIN_SPARES + 4:
+            break
+        fitted = []
+        for e in pending[:LOOKAHEAD]:
+            title = f"{e['config']}#{e['rep']}"
+            if any(r["display_title"] == title and r["status"] in ACTIVE for r in runs()[:30]):
+                continue
+            need = mesh_size(load_cfg(e["config"]))
+            if free < need + MIN_SPARES:
+                if need >= BIG_MESH:
+                    deferred_big += 1
+                continue
+            fitted.append((need, e))
+        if not fitted:
+            break
+        if deferred_big and free >= BIG_MESH + MIN_SPARES:
+            fitted = [(n, e) for n, e in fitted if n >= BIG_MESH] or fitted
+        need, e = max(fitted, key=lambda x: x[0])
         # Spares leave within a minute or two, so a run gets all free slots as spares:
         # this keeps runs feasible when many runners are ineligible.
         spares = free - need
@@ -135,6 +153,8 @@ def main(dry=False):
         print(f"dispatch {e['config']}#{e['rep']} ({need} + {spares} spares)")
         if dry:
             active_jobs += jobs + 1
+            pending = [x for x in pending
+                       if (x["config"], x["rep"]) != (e["config"], e["rep"])]
             continue
         st, _ = gh("POST", "/actions/workflows/run.yml/dispatches",
                    {"ref": "main", "inputs": {"config": e["config"], "rep": str(e["rep"]),
@@ -143,6 +163,8 @@ def main(dry=False):
             print(f"dispatch failed: HTTP {st}")
             break
         active_jobs += jobs + 1
+        pending = [x for x in pending
+                   if (x["config"], x["rep"]) != (e["config"], e["rep"])]
         title = f"{e['config']}#{e['rep']}"
         for _ in range(20):                       # make the run visible before going on
             time.sleep(6)
