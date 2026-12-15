@@ -30,12 +30,12 @@
     },
     {
      "name": "fault",
-     "duration_s": 720,
+     "duration_s": 240,
      "skip_s": 30
     },
     {
      "name": "recovery",
-     "duration_s": 210
+     "duration_s": 690
     }
    ]
   },
@@ -61,7 +61,7 @@
     9
    ],
    "at_s": 150,
-   "duration_s": 720
+   "duration_s": 240
   }
  ],
  "tail_s": 30

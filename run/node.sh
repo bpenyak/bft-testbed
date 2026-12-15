@@ -36,7 +36,7 @@ if isinstance(steps, dict) and "lambda_frac" in steps:
     caps = []
     for it in gh(f"results/{steps['lambda_from']}"):
         r = json.loads(base64.b64decode(gh(it["path"])["content"]))
-        if r.get("valid") and (r.get("summary") or {}).get("tpsmax_cap"):
+        if r.get("valid") and r.get("rep", 1) >= 1 and (r.get("summary") or {}).get("tpsmax_cap"):
             caps.append(r["summary"]["tpsmax_cap"])
     if not caps:
         sys.exit(f"no valid results of {steps['lambda_from']} to set lambda")

@@ -81,15 +81,24 @@ def e5():
         "e5n6_silent_k1": (6, [{"type": "silent", "ranks": [5]}], True),
         "e5n6_silent_k2": (6, [{"type": "silent", "ranks": [4, 5]}], True),
     }
+    # Quorum loss doubles the QBFT round timer every round (10 s * 2^r), so the time to
+    # the first block after the revert grows with the halt length: halts are kept short
+    # and followed by a long recovery phase (pilot 49491470255: 155 s after a 120 s halt)
+    halting = {"e5_silent_k4", "e5_partition55", "e5n6_silent_k2"}
+    halt_dur = 240
+    halt_phases = [{"name": "baseline", "duration_s": 150},
+                   {"name": "fault", "duration_s": halt_dur, "skip_s": 30},
+                   {"name": "recovery", "duration_s": dur + 210 - halt_dur}]
     names = []
     for i, (name, (n, faults, excl)) in enumerate(cells.items()):
         for f in faults:
             if f["type"] != "clock_skew":
-                f.update({"at_s": at, "duration_s": dur})
+                f.update({"at_s": at, "duration_s": halt_dur if name in halting else dur})
         write(name, {
             "experiment": "E5", "purpose": "E5-core cell (protocol 4b); labels for E6",
             "n": n, "seed": 20270600 + i, "target_rtt_ms": 80, "run_timeout_s": 2700,
-            "besu": BESU, "load": load(n, phases, excl), "pass_rule": RULE,
+            "besu": BESU, "load": load(n, halt_phases if name in halting else phases, excl),
+            "pass_rule": RULE,
             "faults": faults, "tail_s": 30})
         names.append(name)
     return names
