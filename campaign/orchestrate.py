@@ -130,10 +130,14 @@ def main(dry=False):
         free = MAX_JOBS - active_jobs - 2    # plan/report job and this orchestrator job
         if free < MIN_SPARES + 4:
             break
+        # Scan the whole pending list for anything that fits. Limiting to LOOKAHEAD
+        # left free slots idle while e1_n10#k (need 11) sat at the head and smaller
+        # E4/E5 (ready after their own E1) never entered `fitted` (16.12.2026).
         fitted = []
-        for e in pending[:LOOKAHEAD]:
+        active_titles = {r["display_title"] for r in runs()[:40] if r["status"] in ACTIVE}
+        for e in pending:
             title = f"{e['config']}#{e['rep']}"
-            if any(r["display_title"] == title and r["status"] in ACTIVE for r in runs()[:30]):
+            if title in active_titles:
                 continue
             need = mesh_size(load_cfg(e["config"]))
             if free < need + MIN_SPARES:
@@ -141,6 +145,8 @@ def main(dry=False):
                     deferred_big += 1
                 continue
             fitted.append((need, e))
+            if len(fitted) >= LOOKAHEAD:          # enough candidates to choose among
+                break
         if not fitted:
             break
         if deferred_big and free >= BIG_MESH + MIN_SPARES:
