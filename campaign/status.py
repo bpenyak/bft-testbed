@@ -23,10 +23,11 @@ def main():
     for r in runs:
         if r["status"] == "completed":
             continue
-        jobs = gh(f"actions/runs/{r['id']}/jobs?per_page=50&filter=latest")["jobs"]
+        raw = gh(f"actions/runs/{r['id']}/jobs?per_page=50&filter=latest")
+        jobs = (raw or {}).get("jobs") or []
         st = collections.Counter(j["status"] + ("/" + j["conclusion"] if j["conclusion"] else "")
                                  for j in jobs)
-        print(f"  {r['display_title']:<24} {r['id']} {r['created_at']} {dict(st)}")
+        print(f"  {r['display_title']:<24} {r['id']} {r['created_at']} {dict(st) or {'api': 'no jobs'}}")
     q = json.load(open(os.path.join(ROOT, "campaign", "queue.json")))
     tree = gh("git/trees/campaign-data?recursive=1") or {"tree": []}
     files = [t["path"] for t in tree["tree"] if t["path"].startswith("results/")
