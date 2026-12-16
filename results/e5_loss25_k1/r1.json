@@ -1,0 +1,253 @@
+{
+ "name": "e5_loss25_k1#1",
+ "experiment": "E5",
+ "n": 10,
+ "summary": {
+  "tpsmax_cap": 1308.9615384615386,
+  "tpsmax_cap_lambda": 1309.0,
+  "first_fail_cap_lambda": null,
+  "limited_by_cap": "not_reached",
+  "tpsmax_l5": 1313.8648648648648,
+  "tpsmax_l5_lambda": 1309.0,
+  "first_fail_l5_lambda": 1309.0,
+  "limited_by_l5": "latency",
+  "steps_run": 3,
+  "generator_ok": true,
+  "valid_for_fit": false,
+  "name": "e5_loss25_k1#1",
+  "experiment": "E5",
+  "n": 10,
+  "seed": 20271603,
+  "t0": 1797429369.4297311,
+  "t_end": 1797430493.022172,
+  "excluded_endpoints": [
+   9
+  ],
+  "poller_errors": 0
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "southcentralus"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus2"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "eastus2"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "6": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "southcentralus"
+  },
+  "7": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "centralus"
+  },
+  "8": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "centralus"
+  },
+  "9": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus2"
+  },
+  "10": {
+   "role": "generator",
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "region": "westus2"
+  }
+ },
+ "clock_offset_ms": {
+  "0": 0.0,
+  "1": 0.0,
+  "6": -0.012685,
+  "7": -0.0,
+  "8": 0.001636,
+  "9": -0.00175,
+  "10": 0.0,
+  "2": -0.002748,
+  "3": -0.0,
+  "4": -0.0,
+  "5": -0.0
+ },
+ "proposers_in_windows": [
+  "0x137a1fcab9f9ec9c066879721be89cfd2fbbfecb",
+  "0x2482e449704df791ecd5bb768e1bb72856f5cf15",
+  "0x2d7b80d0dc2a1aec8f7c92fe373ad8abfc583d94",
+  "0x4495457ecda6ed91b8405808898f32f9032d124d",
+  "0x550defc4daa1a15600a69c5c072314910b44897b",
+  "0x724097c32a4fb1d31663954ea77d8fe7a743dec9",
+  "0x7f5299c45aad1f4c20ef8e523cbfa5998f24b412",
+  "0xa0949e8a7673450ad80f447b946f35a03d27caea",
+  "0xc30229b7d024b6e078d28b6475408d89fa65e267",
+  "0xd8c6e15fdbfb615014712289839386a3ac119d28"
+ ],
+ "spares": 7,
+ "faults": [
+  {
+   "t": 1797429519.6121309,
+   "event": "apply",
+   "rank": 9,
+   "type": "loss",
+   "id": 0
+  },
+  {
+   "t": 1797430239.493857,
+   "event": "revert",
+   "rank": 9,
+   "type": "loss",
+   "id": 0
+  }
+ ],
+ "steps": [
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797429369.4297311,
+    1797429519.4297311
+   ],
+   "blocks": 75,
+   "committed_tps": 1313.8648648648648,
+   "offered_tps": 1313.7266666666667,
+   "committed_ratio": 1.0001051955491995,
+   "offered_within_4sigma": true,
+   "sent": 197059,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 3.0675652027130127,
+   "latency_p95_s": 4.0098321437835684,
+   "not_included": 0,
+   "max_gas_fraction": 6.616707182161009e-09,
+   "latency_p95_first_half_s": 4.056794667243957,
+   "latency_p95_second_half_s": 3.9549481868743896,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "baseline",
+   "generator_lag_p99_s": 0.0011661052703857422,
+   "generator_cpu": 0.15486085733280158,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797429549.4297311,
+    1797430239.4297311
+   ],
+   "blocks": 195,
+   "committed_tps": 1308.8469387755101,
+   "offered_tps": 1309.2797101449275,
+   "committed_ratio": 0.9996694584311785,
+   "offered_within_4sigma": true,
+   "sent": 903403,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 5.757630109786987,
+   "latency_p95_s": 16.763580369949324,
+   "not_included": 0,
+   "max_gas_fraction": 3.971889483977976e-08,
+   "latency_p95_first_half_s": 16.855311334133145,
+   "latency_p95_second_half_s": 16.663996934890747,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": false,
+   "fail_reason_l5": "latency",
+   "strict_m3": false,
+   "step": 1,
+   "phase": "fault",
+   "generator_lag_p99_s": 0.0011661052703857422,
+   "generator_cpu": 0.1635079576926489,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797430239.4297311,
+    1797430449.4297311
+   ],
+   "blocks": 84,
+   "committed_tps": 1308.9615384615386,
+   "offered_tps": 1308.9190476190477,
+   "committed_ratio": 1.0000324625442407,
+   "offered_within_4sigma": true,
+   "sent": 274873,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 3.3792901039123535,
+   "latency_p95_s": 14.738401699066161,
+   "not_included": 0,
+   "max_gas_fraction": 3.70190544884963e-08,
+   "latency_p95_first_half_s": 16.51417864561081,
+   "latency_p95_second_half_s": 3.928186225891113,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": false,
+   "fail_reason_l5": "latency",
+   "strict_m3": false,
+   "step": 2,
+   "phase": "recovery",
+   "generator_lag_p99_s": 0.0011661052703857422,
+   "generator_cpu": 0.1654357752107915,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e5_loss25_k1",
+ "rep": 1,
+ "run_id": 49811000757,
+ "stored_utc": "2026-12-16T14:15:56Z"
+}
