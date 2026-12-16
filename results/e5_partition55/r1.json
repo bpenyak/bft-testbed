@@ -1,0 +1,377 @@
+{
+ "name": "e5_partition55#1",
+ "experiment": "E5",
+ "n": 10,
+ "summary": {
+  "tpsmax_cap": 1308.6216216216217,
+  "tpsmax_cap_lambda": 1309.0,
+  "first_fail_cap_lambda": 1309.0,
+  "limited_by_cap": "capacity",
+  "tpsmax_l5": 1308.6216216216217,
+  "tpsmax_l5_lambda": 1309.0,
+  "first_fail_l5_lambda": 1309.0,
+  "limited_by_l5": "capacity",
+  "steps_run": 3,
+  "generator_ok": true,
+  "valid_for_fit": true,
+  "name": "e5_partition55#1",
+  "experiment": "E5",
+  "n": 10,
+  "seed": 20271608,
+  "t0": 1797427354.8536131,
+  "t_end": 1797428583.8590689,
+  "excluded_endpoints": [],
+  "poller_errors": 1
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "eastus"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus2"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "WestUS3"
+  },
+  "6": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "northcentralus"
+  },
+  "7": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "8": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "region": "WestUS3"
+  },
+  "9": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "10": {
+   "role": "generator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus2"
+  }
+ },
+ "clock_offset_ms": {
+  "6": -0.0,
+  "7": 1.3000000000000001e-05,
+  "8": 0.000374,
+  "9": -0.0,
+  "10": -0.0,
+  "0": -0.0,
+  "1": -0.017206000000000003,
+  "2": 2.0000000000000003e-06,
+  "3": -5.2000000000000004e-05,
+  "4": 0.001408,
+  "5": 0.002254
+ },
+ "proposers_in_windows": [
+  "0x01e6a1c24ecf7d7b3c8ea4e42c849ea93c3748e3",
+  "0x0a24032e76bd10fe8c9fc96bd20b64ebac8a21fa",
+  "0x0d6ec955f7f47e6f3cf49a424ec995382434315e",
+  "0x62acc9835cad289d8d52cccb4da2a88d4878812f",
+  "0x82890b126dde0cde8365385851c0f2c762300b4a",
+  "0x8dfceccd42a69f4a0cce3213ade760edf6692c19",
+  "0xa26dd168c3b7d9bdb0dba37bdd29d0849270689c",
+  "0xb6b66f30f1ab62e1f32be85d9275289865a0c670",
+  "0xb877ec26239e6f75b3e345d7a84d0304c9616a37",
+  "0xc26ae70520c54c3500d4ffdbb22e19f3f530711e"
+ ],
+ "spares": 7,
+ "faults": [
+  {
+   "t": 1797427505.0580652,
+   "event": "apply",
+   "rank": 6,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.134982,
+   "event": "revert",
+   "rank": 6,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.0521796,
+   "event": "apply",
+   "rank": 7,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.081118,
+   "event": "revert",
+   "rank": 7,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.0477076,
+   "event": "apply",
+   "rank": 8,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.070487,
+   "event": "revert",
+   "rank": 8,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.0793104,
+   "event": "apply",
+   "rank": 9,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.0827112,
+   "event": "revert",
+   "rank": 9,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.1043267,
+   "event": "apply",
+   "rank": 0,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.1209683,
+   "event": "revert",
+   "rank": 0,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427504.9843905,
+   "event": "apply",
+   "rank": 1,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.0228028,
+   "event": "revert",
+   "rank": 1,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.04589,
+   "event": "apply",
+   "rank": 2,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.0652797,
+   "event": "revert",
+   "rank": 2,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.0460796,
+   "event": "apply",
+   "rank": 3,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.057469,
+   "event": "revert",
+   "rank": 3,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.1130435,
+   "event": "apply",
+   "rank": 4,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.1004233,
+   "event": "revert",
+   "rank": 4,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427505.0335126,
+   "event": "apply",
+   "rank": 5,
+   "type": "partition",
+   "id": 0
+  },
+  {
+   "t": 1797427745.082151,
+   "event": "revert",
+   "rank": 5,
+   "type": "partition",
+   "id": 0
+  }
+ ],
+ "steps": [
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797427354.8536131,
+    1797427504.8536131
+   ],
+   "blocks": 75,
+   "committed_tps": 1308.6216216216217,
+   "offered_tps": 1308.0733333333333,
+   "committed_ratio": 1.0004191571483927,
+   "offered_within_4sigma": true,
+   "sent": 196211,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 3.0258896350860596,
+   "latency_p95_s": 4.009319186210632,
+   "not_included": 0,
+   "max_gas_fraction": 6.322942169845192e-09,
+   "latency_p95_first_half_s": 4.089626359939575,
+   "latency_p95_second_half_s": 3.883447110652923,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "baseline",
+   "generator_lag_p99_s": 0.0011610984802246094,
+   "generator_cpu": 0.17908704791729754,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797427534.8536131,
+    1797427744.8536131
+   ],
+   "blocks": 0,
+   "committed_tps": null,
+   "offered_tps": 1308.9,
+   "committed_ratio": null,
+   "offered_within_4sigma": true,
+   "sent": 274869,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": Infinity,
+   "latency_p95_s": NaN,
+   "not_included": 185295,
+   "max_gas_fraction": null,
+   "latency_p95_first_half_s": NaN,
+   "latency_p95_second_half_s": NaN,
+   "committed_ok": false,
+   "stationary": false,
+   "pass_cap": false,
+   "fail_reason_cap": "capacity",
+   "pass_l5": false,
+   "fail_reason_l5": "capacity",
+   "strict_m3": false,
+   "step": 1,
+   "phase": "fault",
+   "generator_lag_p99_s": 0.0011610984802246094,
+   "generator_cpu": 0.17729516870056855,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797427744.8536131,
+    1797428434.8536131
+   ],
+   "blocks": 2,
+   "committed_tps": 4015.2916666666665,
+   "offered_tps": 1310.359420289855,
+   "committed_ratio": 3.064267409760349,
+   "offered_within_4sigma": true,
+   "sent": 904148,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": NaN,
+   "latency_p95_s": NaN,
+   "not_included": 870089,
+   "max_gas_fraction": 2.246766106495102e-07,
+   "latency_p95_first_half_s": NaN,
+   "latency_p95_second_half_s": NaN,
+   "committed_ok": true,
+   "stationary": false,
+   "pass_cap": false,
+   "fail_reason_cap": "capacity",
+   "pass_l5": false,
+   "fail_reason_l5": "capacity",
+   "strict_m3": false,
+   "step": 2,
+   "phase": "recovery",
+   "generator_lag_p99_s": 0.0011610984802246094,
+   "generator_cpu": 0.18695830804974364,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e5_partition55",
+ "rep": 1,
+ "run_id": 49804342829,
+ "stored_utc": "2026-12-16T13:44:06Z"
+}
