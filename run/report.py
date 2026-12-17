@@ -101,8 +101,11 @@ def main(src, dst):
         "V6_all_validators_propose": (len(proposers) == cfg.get("n") and
                                       all(c == cfg.get("n") for c in coverage)),
     }
-    if cfg.get("faults"):
-        gates.pop("V5_limited_by_capacity")       # fault runs: fixed load, not TPSmax
+    # Phased / fixed-load runs (E4–E7) carry a "faults" key — including [] for
+    # E7 baseline / load_osc. Empty list is falsy, so test key presence, not truthiness;
+    # otherwise V5 (TPSmax capacity) wrongly rejects those runs as not_reached.
+    if "faults" in cfg:
+        gates.pop("V5_limited_by_capacity")       # fixed load, not TPSmax search
         gates.pop("V6_all_validators_propose")
         base = [s for s in steps if s.get("phase") == "baseline"]
         gates["V3_generator"] = bool(base) and all(s["generator_ok"] for s in base)
