@@ -1,0 +1,118 @@
+{
+ "name": null,
+ "experiment": null,
+ "n": null,
+ "summary": {},
+ "gates": {
+  "V1_mesh_rtt": false,
+  "V2_cpu_recorded": true,
+  "V3_generator": false,
+  "V4_clock_offset_lt_5ms": true,
+  "V5_limited_by_capacity": false,
+  "V6_all_validators_propose": false
+ },
+ "valid": false,
+ "nodes": {
+  "0": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus"
+  },
+  "1": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "northcentralus"
+  },
+  "2": {
+   "role": null,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "3": {
+   "role": null,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "4": {
+   "role": null,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "WestUS3"
+  },
+  "5": {
+   "role": null,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "6": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "centralus"
+  },
+  "7": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus2"
+  },
+  "8": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus2"
+  },
+  "9": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "westus"
+  },
+  "10": {
+   "role": null,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "11": {
+   "role": null,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "centralus"
+  },
+  "12": {
+   "role": null,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus2"
+  },
+  "13": {
+   "role": null,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "eastus2"
+  }
+ },
+ "clock_offset_ms": {
+  "0": 0.004991,
+  "1": -0.0,
+  "9": 0.006275,
+  "10": 0.0,
+  "11": -0.006301,
+  "12": -0.0,
+  "13": -0.0,
+  "2": 4.1e-05,
+  "3": -0.001471,
+  "4": -0.014256999999999999,
+  "5": -0.0,
+  "6": -0.0,
+  "7": -0.0,
+  "8": 6e-06
+ },
+ "proposers_in_windows": [],
+ "spares": 4,
+ "faults": [],
+ "steps": [],
+ "no_mesh": false,
+ "config": "e7_baseline",
+ "rep": 2,
+ "run_id": 50096773056,
+ "stored_utc": "2026-12-17T16:26:26Z",
+ "invalid_reason": [
+  "V1_mesh_rtt",
+  "V3_generator",
+  "V5_limited_by_capacity",
+  "V6_all_validators_propose"
+ ]
+}
