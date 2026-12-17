@@ -1,0 +1,225 @@
+{
+ "name": "e5n6_silent_k1#2",
+ "experiment": "E5",
+ "n": 6,
+ "summary": {
+  "tpsmax_cap": 1311.4423076923076,
+  "tpsmax_cap_lambda": 1314.0,
+  "first_fail_cap_lambda": null,
+  "limited_by_cap": "not_reached",
+  "tpsmax_l5": 1312.5202702702702,
+  "tpsmax_l5_lambda": 1314.0,
+  "first_fail_l5_lambda": 1314.0,
+  "limited_by_l5": "latency",
+  "steps_run": 3,
+  "generator_ok": true,
+  "valid_for_fit": false,
+  "name": "e5n6_silent_k1#2",
+  "experiment": "E5",
+  "n": 6,
+  "seed": 20272611,
+  "t0": 1797499814.8384342,
+  "t_end": 1797500927.469099,
+  "excluded_endpoints": [
+   5
+  ],
+  "poller_errors": 0
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "southcentralus"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "northcentralus"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "northcentralus"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "eastus"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "6": {
+   "role": "generator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "eastus2"
+  }
+ },
+ "clock_offset_ms": {
+  "0": -0.017068999999999997,
+  "1": 0.40733,
+  "2": -0.0034000000000000002,
+  "3": -0.0,
+  "4": -0.0,
+  "5": 0.0,
+  "6": -0.0
+ },
+ "proposers_in_windows": [
+  "0x35cfd9350184cdff5583d835fa981401e280ae92",
+  "0x7aa3092c817b6af0a93519867ec228ef8e2cb8d1",
+  "0x8723d41fd54a8a2e0c4af3ee2851fdd8d24f9177",
+  "0x8adba9642f2e604acb93b17046227a0deff15df1",
+  "0xa2a908c9948ae76470fd4f76e673c5d2eabf67a5",
+  "0xd532128d3474701a5227780d503d4ccc61e03ca5"
+ ],
+ "spares": 2,
+ "faults": [
+  {
+   "t": 1797499964.9754245,
+   "event": "apply",
+   "rank": 5,
+   "type": "silent",
+   "id": 0
+  },
+  {
+   "t": 1797500685.0905228,
+   "event": "revert",
+   "rank": 5,
+   "type": "silent",
+   "id": 0
+  }
+ ],
+ "steps": [
+  {
+   "lambda": 1314.0,
+   "window": [
+    1797499814.8384342,
+    1797499964.8384342
+   ],
+   "blocks": 75,
+   "committed_tps": 1312.5202702702702,
+   "offered_tps": 1312.7,
+   "committed_ratio": 0.9998630839264646,
+   "offered_within_4sigma": true,
+   "sent": 196905,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.6377718448638916,
+   "latency_p95_s": 3.5616862297058103,
+   "not_included": 0,
+   "max_gas_fraction": 6.4441785241342595e-09,
+   "latency_p95_first_half_s": 3.5917293787002564,
+   "latency_p95_second_half_s": 3.5261222720146175,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "baseline",
+   "generator_lag_p99_s": 0.001074075698852539,
+   "generator_cpu": 0.08068240309210645,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1314.0,
+   "window": [
+    1797499994.8384342,
+    1797500684.8384342
+   ],
+   "blocks": 155,
+   "committed_tps": 1314.8077496274218,
+   "offered_tps": 1314.9391304347826,
+   "committed_ratio": 0.9999000860159076,
+   "offered_within_4sigma": true,
+   "sent": 907308,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 6.379286050796509,
+   "latency_p95_s": 16.007655215263362,
+   "not_included": 0,
+   "max_gas_fraction": 3.7690517373789596e-08,
+   "latency_p95_first_half_s": 15.96304497718811,
+   "latency_p95_second_half_s": 16.050735235214233,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": false,
+   "fail_reason_l5": "latency",
+   "strict_m3": false,
+   "step": 1,
+   "phase": "fault",
+   "generator_lag_p99_s": 0.001074075698852539,
+   "generator_cpu": 0.08382901526279993,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1314.0,
+   "window": [
+    1797500684.8384342,
+    1797500894.8384342
+   ],
+   "blocks": 56,
+   "committed_tps": 1311.4423076923076,
+   "offered_tps": 1311.4714285714285,
+   "committed_ratio": 0.999977795262263,
+   "offered_within_4sigma": true,
+   "sent": 275409,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 5.48729681968689,
+   "latency_p95_s": 15.8981939792633,
+   "not_included": 0,
+   "max_gas_fraction": 3.757860689290738e-08,
+   "latency_p95_first_half_s": 16.148847770690917,
+   "latency_p95_second_half_s": 15.48880660533905,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": false,
+   "fail_reason_l5": "latency",
+   "strict_m3": false,
+   "step": 2,
+   "phase": "recovery",
+   "generator_lag_p99_s": 0.001074075698852539,
+   "generator_cpu": 0.08381392058992711,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e5n6_silent_k1",
+ "rep": 2,
+ "run_id": 50019880776,
+ "stored_utc": "2026-12-17T09:49:56Z"
+}
