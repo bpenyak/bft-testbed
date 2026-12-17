@@ -107,8 +107,11 @@ def main(src, dst):
     if "faults" in cfg:
         gates.pop("V5_limited_by_capacity")       # fixed load, not TPSmax search
         gates.pop("V6_all_validators_propose")
+        # E4/E7 fault_ramp name the first phase "baseline"; E7 baseline/load_osc use
+        # "steady" (or other). Fall back to all steps so V3 is not vacuously false.
         base = [s for s in steps if s.get("phase") == "baseline"]
-        gates["V3_generator"] = bool(base) and all(s["generator_ok"] for s in base)
+        v3_steps = base if base else steps
+        gates["V3_generator"] = bool(v3_steps) and all(s.get("generator_ok") for s in v3_steps)
         applied = {(e["rank"], e["id"]) for e in faults if e["event"] in ("apply", "configured")}
         expected = {(r, i) for i, f in enumerate(cfg["faults"]) for r in f["ranks"]}
         gates["V8_faults_applied"] = expected <= applied
