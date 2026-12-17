@@ -1,0 +1,247 @@
+{
+ "name": "e5_skew5_k1#3",
+ "experiment": "E5",
+ "n": 10,
+ "summary": {
+  "tpsmax_cap": 1309.6201923076924,
+  "tpsmax_cap_lambda": 1309.0,
+  "first_fail_cap_lambda": null,
+  "limited_by_cap": "not_reached",
+  "tpsmax_l5": 1309.6201923076924,
+  "tpsmax_l5_lambda": 1309.0,
+  "first_fail_l5_lambda": null,
+  "limited_by_l5": "not_reached",
+  "steps_run": 3,
+  "generator_ok": true,
+  "valid_for_fit": false,
+  "name": "e5_skew5_k1#3",
+  "experiment": "E5",
+  "n": 10,
+  "seed": 20273610,
+  "t0": 1797482832.668355,
+  "t_end": 1797483956.0708177,
+  "excluded_endpoints": [
+   9
+  ],
+  "poller_errors": 0
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "westus2"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "northcentralus"
+  },
+  "6": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "northcentralus"
+  },
+  "7": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "centralus"
+  },
+  "8": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "9": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus2"
+  },
+  "10": {
+   "role": "generator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westcentralus"
+  }
+ },
+ "clock_offset_ms": {
+  "0": -0.0,
+  "1": -0.001044,
+  "7": -0.0,
+  "8": -0.000602,
+  "9": -0.00226,
+  "10": 0.0067989999999999995,
+  "2": 0.0,
+  "3": -0.002706,
+  "4": 0.001584,
+  "5": -0.0,
+  "6": 0.00314
+ },
+ "proposers_in_windows": [
+  "0x3303f3297c217e54942365a8d39a3f00916f1603",
+  "0x5901431b8625478cbc7657aa277178f0ffd45ff1",
+  "0x5e8173ce21f0e88bb75d45f7e818055f364bf90f",
+  "0x80fb864fee1601f2048b98da8a0a7b33e7221cfc",
+  "0x985297ba7f90249c175f1e2da57efde6a4f8d03a",
+  "0xa034dcc7140c8501c239c5975b458da0a8fa28a1",
+  "0xaf8eb9a410b2774e523240ab874dac002cbf5f84",
+  "0xd46dd7fa2da12866483295c2976ed95b10572e0c",
+  "0xe8df5aa98d03ed5c9c7bdc683e4c87c232523f97",
+  "0xfec4fa337a72bc976d4d1b63e8a13b958737c141"
+ ],
+ "spares": 7,
+ "faults": [
+  {
+   "t": 1797482831.5573137,
+   "event": "configured",
+   "rank": 9,
+   "type": "clock_skew",
+   "id": 0,
+   "offset_s": 5
+  }
+ ],
+ "steps": [
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797482832.668355,
+    1797482982.668355
+   ],
+   "blocks": 75,
+   "committed_tps": 1309.277027027027,
+   "offered_tps": 1308.44,
+   "committed_ratio": 1.0006397137255258,
+   "offered_within_4sigma": true,
+   "sent": 196266,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.857503294944763,
+   "latency_p95_s": 3.7954404950141907,
+   "not_included": 0,
+   "max_gas_fraction": 6.479150549409952e-09,
+   "latency_p95_first_half_s": 3.865597796440124,
+   "latency_p95_second_half_s": 3.7158149600028985,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "baseline",
+   "generator_lag_p99_s": 0.0011441707611083984,
+   "generator_cpu": 0.17129101574429972,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797483012.668355,
+    1797483702.668355
+   ],
+   "blocks": 345,
+   "committed_tps": 1308.5,
+   "offered_tps": 1308.4463768115943,
+   "committed_ratio": 1.0000409823355056,
+   "offered_within_4sigma": true,
+   "sent": 902828,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.7575656175613403,
+   "latency_p95_s": 3.6799147844314577,
+   "not_included": 0,
+   "max_gas_fraction": 6.50246523292708e-09,
+   "latency_p95_first_half_s": 3.6915863156318665,
+   "latency_p95_second_half_s": 3.668793761730194,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 1,
+   "phase": "fault",
+   "generator_lag_p99_s": 0.0011441707611083984,
+   "generator_cpu": 0.17623591445854556,
+   "senders_retired": 0,
+   "generator_ok": true
+  },
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797483702.668355,
+    1797483912.668355
+   ],
+   "blocks": 105,
+   "committed_tps": 1309.6201923076924,
+   "offered_tps": 1309.4142857142858,
+   "committed_ratio": 1.0001572509141323,
+   "offered_within_4sigma": true,
+   "sent": 274977,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.740384578704834,
+   "latency_p95_s": 3.6664896011352535,
+   "not_included": 0,
+   "max_gas_fraction": 6.432521182375695e-09,
+   "latency_p95_first_half_s": 3.6526594161987305,
+   "latency_p95_second_half_s": 3.6815308809280394,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 2,
+   "phase": "recovery",
+   "generator_lag_p99_s": 0.0011441707611083984,
+   "generator_cpu": 0.17390591043702086,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e5_skew5_k1",
+ "rep": 3,
+ "run_id": 49976860488,
+ "stored_utc": "2026-12-17T05:07:01Z"
+}
