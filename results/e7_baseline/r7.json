@@ -1,0 +1,180 @@
+{
+ "name": "e7_baseline#7",
+ "experiment": "E7",
+ "n": 10,
+ "summary": {
+  "tpsmax_cap": 1308.9691151919867,
+  "tpsmax_cap_lambda": 1309.0,
+  "first_fail_cap_lambda": null,
+  "limited_by_cap": "not_reached",
+  "tpsmax_l5": 1308.9691151919867,
+  "tpsmax_l5_lambda": 1309.0,
+  "first_fail_l5_lambda": null,
+  "limited_by_l5": "not_reached",
+  "steps_run": 1,
+  "generator_ok": true,
+  "valid_for_fit": false,
+  "name": "e7_baseline#7",
+  "experiment": "E7",
+  "n": 10,
+  "seed": 20277700,
+  "t0": 1797554302.806884,
+  "t_end": 1797555540.7909946,
+  "excluded_endpoints": [],
+  "poller_errors": 0
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "centralus"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "eastus"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus2"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "WestUS3"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "centralus"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "centralus"
+  },
+  "6": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "7": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus"
+  },
+  "8": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus"
+  },
+  "9": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "10": {
+   "role": "standby",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "centralus"
+  },
+  "11": {
+   "role": "standby",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus"
+  },
+  "12": {
+   "role": "standby",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "westus2"
+  },
+  "13": {
+   "role": "generator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "eastus2"
+  }
+ },
+ "clock_offset_ms": {
+  "0": -0.0,
+  "7": -0.000838,
+  "8": -0.001893,
+  "9": -0.000951,
+  "10": -0.002638,
+  "11": -1.3000000000000001e-05,
+  "12": -0.010468,
+  "13": -0.0,
+  "1": -0.012717999999999998,
+  "2": -0.0,
+  "3": -3.6e-05,
+  "4": -0.221244,
+  "5": -0.0016849999999999999,
+  "6": 1.0000000000000002e-06
+ },
+ "proposers_in_windows": [
+  "0x13e79377569af3b9a9b7c8788235cb4f8e8b7a75",
+  "0x5df0903e254f94bc6a0df454626a96b2acba353b",
+  "0x5e41fd75a33d1e7484136084bb217efd0e48cb13",
+  "0x783847c6a71f3093061199b7411f019812617c31",
+  "0x7902407fbbe02e42d1f769e46a5807188ec771be",
+  "0xab3440d1652efcf82a23832e408cfdbab524444d",
+  "0xc619d0ce5e71d5898b90ba1743cbe32ce6df05b4",
+  "0xd73ebfad7d8f26d29825c5f20f0886f1ecb50c49",
+  "0xe86889457f6b8e5dc2af2f8b69d990961af90c12",
+  "0xf1de028ff385f33de8d48381fb20a20311d03adb"
+ ],
+ "spares": 4,
+ "faults": [],
+ "steps": [
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797554302.806884,
+    1797555502.806884
+   ],
+   "blocks": 600,
+   "committed_tps": 1308.9691151919867,
+   "offered_tps": 1308.8991666666666,
+   "committed_ratio": 1.0000534407287447,
+   "offered_within_4sigma": true,
+   "sent": 1570679,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.90787672996521,
+   "latency_p95_s": 3.8556206464767455,
+   "not_included": 0,
+   "max_gas_fraction": 7.01305680195219e-09,
+   "latency_p95_first_half_s": 3.8817761182785033,
+   "latency_p95_second_half_s": 3.830014705657959,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "steady",
+   "generator_lag_p99_s": 0.001085042953491211,
+   "generator_cpu": 0.09656350721709477,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e7_baseline",
+ "rep": 7,
+ "run_id": 50192764886,
+ "stored_utc": "2026-12-18T01:00:40Z"
+}
