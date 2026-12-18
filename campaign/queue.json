@@ -1,6 +1,6 @@
 {
  "paused": false,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026).",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan).",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -27,7 +27,10 @@
   "e5n6_silent_k2": 3,
   "e7_baseline": 5,
   "e7_fault_ramp": 5,
-  "e7_load_osc": 5
+  "e7_load_osc": 5,
+  "e7b_static_fault_ramp": 5,
+  "e7b_tau09_fault_ramp": 5,
+  "e7b_tau09_baseline": 5
  },
  "entries": [
   {
@@ -843,6 +846,111 @@
   {
    "config": "e7_load_osc",
    "rep": 14,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_static_fault_ramp",
+   "rep": 7,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_baseline",
+   "rep": 7,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e7b_tau09_fault_ramp",
+   "rep": 7,
    "requires": "e1_n10"
   }
  ]

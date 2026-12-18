@@ -134,6 +134,29 @@ def e7():
     return names
 
 
+def e7b():
+    """E7b (notes/EXPERIMENT_PROTOCOL.md, ABC plan): the twin of E7 fault_ramp without actuation
+    (static QBFT, controller in shadow mode: decisions logged, validator set never changed) and
+    the controller with the override threshold below 1/n (tau = 0.09: one flagged validator of
+    ten is enough for PROTECT) on fault_ramp and on the healthy baseline run."""
+    ramp = json.load(open(os.path.join(CFG, "e7_fault_ramp.json")))
+    base = json.load(open(os.path.join(CFG, "e7_baseline.json")))
+    out = {}
+    for name, src, tau, act, seed in (
+            ("e7b_static_fault_ramp", ramp, 0.14, "shadow", 20270801),
+            ("e7b_tau09_fault_ramp", ramp, 0.09, "contract", 20270802),
+            ("e7b_tau09_baseline", base, 0.09, "contract", 20270803)):
+        cfg = json.loads(json.dumps(src))
+        cfg["experiment"] = "E7b"
+        cfg["purpose"] = {"shadow": "static QBFT twin of e7_fault_ramp (controller in shadow mode)",
+                          "contract": f"rule (3) with tau = {tau} (below 1/n)"}[act]
+        cfg["seed"] = seed
+        cfg["adaptive"] = dict(ADAPTIVE, tau=tau, actuation=act)
+        write(name, cfg)
+        out[name] = cfg
+    return list(out)
+
+
 def main():
     qpath = os.path.join(ROOT, "campaign", "queue.json")
     q = json.load(open(qpath))
@@ -152,10 +175,19 @@ def main():
             new += [e for e in block if (e["config"], e["rep"]) not in have]
         for c in names:
             q["need_valid"][c] = need
+    rng_b = random.Random(20270502)           # separate stream: older shuffles stay unchanged
+    names_b = e7b()
+    for rep in range(1, 8):
+        block = [{"config": c, "rep": rep, "requires": "e1_n10"} for c in names_b]
+        rng_b.shuffle(block)
+        new += [e for e in block if (e["config"], e["rep"]) not in have]
+    for c in names_b:
+        q["need_valid"][c] = 5
     q["entries"] += new
-    q["comment"] = ("E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: "
-                    "4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid "
-                    "(SUFFICIENCY.md, 4); fault runs wait for E1 of their n")
+    if "E7b" not in q.get("comment", ""):       # keep the notes added by hand in earlier phases
+        q["comment"] = (q.get("comment", "").rstrip() +
+                        " E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): "
+                        "7 starts, stop at 5 valid (19.12.2026, ABC plan).").strip()
     with open(qpath, "w") as f:
         json.dump(q, f, indent=1)
         f.write("\n")

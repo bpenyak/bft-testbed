@@ -95,8 +95,11 @@ def analyse(run_dir):
         recov.append({"onset": t_on, "faulty_ranks": sorted(f_now),
                       "T_recov_s": (done["t"] - t_on) if done else None,
                       "actuation_latency_s": done.get("latency_s") if done else None})
-    base = [b for b in blocks if blocks[0]["timestamp"] + 60 < b["timestamp"] <
-            (starts[0] if starts else blocks[-1]["timestamp"])]
+    # baseline = steady part of the fault-free baseline phase: the 150 s that end 30 s before
+    # the first fault (excludes the lambda=300 prewarm and the phase transition). Without a
+    # fault there is no reference point: the cost is not defined.
+    t_f = starts[0] if starts else None
+    base = ([b for b in blocks if t_f - 180 < b["timestamp"] < t_f - 30] if t_f else [])
     base_rate = (sum(b["tx"] for b in base) / (base[-1]["timestamp"] - base[0]["timestamp"])
                  if len(base) > 2 else None)
     cost = []

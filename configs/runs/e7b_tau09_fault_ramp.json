@@ -1,0 +1,88 @@
+{
+ "experiment": "E7b",
+ "purpose": "rule (3) with tau = 0.09 (below 1/n)",
+ "n": 10,
+ "standby": 3,
+ "seed": 20270802,
+ "target_rtt_ms": 80,
+ "run_timeout_s": 3000,
+ "besu": {
+  "block_period_s": 2,
+  "request_timeout_s": 10,
+  "extra_flags": [
+   "--tx-pool-layer-max-capacity=400000000"
+  ]
+ },
+ "load": {
+  "senders": 6000,
+  "processes": 3,
+  "prewarm": {
+   "lambda": 300,
+   "duration_s": 60
+  },
+  "steps": {
+   "mode": "phased",
+   "lambda_frac": 0.5,
+   "lambda_from": "e1_n10",
+   "phases": [
+    {
+     "name": "baseline",
+     "duration_s": 240
+    },
+    {
+     "name": "k1",
+     "duration_s": 360,
+     "skip_s": 30
+    },
+    {
+     "name": "k2",
+     "duration_s": 360,
+     "skip_s": 30
+    },
+    {
+     "name": "recovery",
+     "duration_s": 480
+    }
+   ]
+  },
+  "transition_s": 15,
+  "drain_max_s": 120,
+  "max_inflight": 9000,
+  "exclude_faulty_endpoints": true,
+  "generator_cpu_max": 0.5,
+  "generator_lag_max_s": 0.05
+ },
+ "pass_rule": {
+  "committed_ratio_min": 0.95,
+  "p95_latency_max_s": 5.0,
+  "reject_share_max": 0.01
+ },
+ "adaptive": {
+  "tau": 0.09,
+  "t_min_s": 20,
+  "conf_min": 0.7,
+  "w": 6,
+  "dt_s": 10,
+  "theta": 0.5,
+  "actuation": "contract"
+ },
+ "faults": [
+  {
+   "type": "silent",
+   "ranks": [
+    9
+   ],
+   "at_s": 240,
+   "duration_s": 720
+  },
+  {
+   "type": "silent",
+   "ranks": [
+    8
+   ],
+   "at_s": 600,
+   "duration_s": 360
+  }
+ ],
+ "tail_s": 60
+}

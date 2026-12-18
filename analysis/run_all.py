@@ -168,6 +168,42 @@ def adaptive(raw, recs, e6):
 
 
 # ----------------------------------------------------------------------- numbers.tex
+def campaign_cost(raw, recs):
+    """VM-hours (jobs x wall clock of every run.yml run, invalid ones included) and the
+    median measured RTT over all valid runs. Needs run_wall.json
+    (gh run list -w run.yml --json databaseId,startedAt,updatedAt,displayTitle)."""
+    import datetime as D
+    import glob
+    out, jobs, rtt = {}, {}, []
+    for r in recs:
+        if not r.get("valid"):
+            continue
+        d = os.path.join(raw, r["config"], str(r["run_id"]))
+        k = len(glob.glob(os.path.join(d, "run-job-*")))
+        if k:
+            jobs.setdefault(r["config"], []).append(k)
+        for f in glob.glob(os.path.join(d, "run-job-*", "rtt_final.json")):
+            try:
+                rtt += [p["rtt_avg_ms"] for p in json.load(open(f)).get("peers", {}).values()]
+            except Exception:
+                pass
+    if rtt:
+        out["rtt_median_ms"] = float(np.median(rtt))
+    wp = os.path.join(raw, "run_wall.json")
+    if os.path.exists(wp):
+        wall = json.load(open(wp, encoding="utf-8-sig"))
+        t = lambda x: D.datetime.fromisoformat(x.replace("Z", "+00:00"))
+        allj = [k for v in jobs.values() for k in v]
+        dflt = float(np.mean(allj)) if allj else 14.0
+        vm = 0.0
+        for w in wall:
+            cfg = w["displayTitle"].split("#")[0]
+            k = float(np.mean(jobs[cfg])) if cfg in jobs else dflt
+            vm += k * (t(w["updatedAt"]) - t(w["startedAt"])).total_seconds() / 3600
+        out["vm_hours"], out["runs_dispatched"] = vm, len(wall)
+    return out
+
+
 def fmt_int(x):
     return "{:,.0f}".format(x).replace(",", "\\,")
 
@@ -178,8 +214,14 @@ def fmt(x, nd=2):
 
 def numbers(S, recs):
     m = {}
-    valid = [r for r in recs if r.get("valid")]
+    valid = [r for r in recs if r.get("valid")
+             and not r["config"].startswith(("pilot", "check"))]
     m["resTotalRuns"] = str(len(valid))
+    cc = S.get("cost", {})
+    if cc.get("vm_hours") is not None:
+        m["resVMhours"] = fmt_int(cc["vm_hours"])
+    if cc.get("rtt_median_ms") is not None:
+        m["resRTTmedian"] = fmt(cc["rtt_median_ms"], 1)
     m["resBesuVersion"] = "24.12.0"
     m["resVMtype"] = "4~vCPU, 16~GB (GitHub-hosted runner)"
     e = S.get("e1", {})
@@ -213,8 +255,10 @@ def numbers(S, recs):
         pn = r2["per_n"].get(10) or r2["per_n"].get("10")
         m["resMsgsPerBlockNten"] = fmt_int(pn["pkts_per_block"])
     ft = S.get("fault_tables", {})
-    rc = [x["first_block_s"] for c, a in ft.items() if c.startswith("e4_")
-          for x in a["recovery"] if x["first_block_s"] is not None]
+    # first revert of every E4 run = crash of k <= f validators (the second is f+1)
+    rc = [fr["recovery"][0]["first_block_s"] for fr in S.get("fault_runs", [])
+          if fr.get("config", "").startswith("e4_") and fr.get("recovery")
+          and fr["recovery"][0]["first_block_s"] is not None]
     if rc:
         m["resRecoveryCrash"] = fmt(float(np.median(rc)), 0)
     sk = ft.get("e5_silent_k1", {}).get("phases", {}).get("fault")
@@ -259,16 +303,25 @@ def main():
     ap.add_argument("--processed", default=os.path.join(PAPER, "data", "processed"))
     ap.add_argument("--numbers", default=os.path.join(PAPER, "numbers.tex"))
     ap.add_argument("--bootstrap", type=int, default=10000)
+    ap.add_argument("--e6-bootstrap", type=int, default=300,
+                    help="run-level bootstrap for E6 (pure-Python rho is slow)")
+    ap.add_argument("--reuse", action="store_true",
+                    help="reuse E1-E6 from an existing summary.json (E7, cost, numbers only)")
     a = ap.parse_args()
     # rep 0 = test runs before the campaign (not in the randomised queue)
     recs = [r for r in json.load(open(os.path.join(a.raw, "results.json"))) if r.get("rep", 1) >= 1]
-    S = {"e1": e1(recs, a.bootstrap)}
-    e1dirs = [d for _, d in run_dirs(a.raw, recs, "e1_n")]
-    S["e2"] = resources.summary(e1dirs) if e1dirs else {}
-    per_run, S["e6"] = faults(a.raw, recs, min(a.bootstrap, 2000))
-    S["fault_runs"] = per_run
-    S["fault_tables"] = fault_tables(per_run)
+    sp = os.path.join(a.processed, "summary.json")
+    if a.reuse and os.path.exists(sp):       # keep E1-E6 (slow), recompute E7 and cost only
+        S = json.load(open(sp))
+    else:
+        S = {"e1": e1(recs, a.bootstrap)}
+        e1dirs = [d for _, d in run_dirs(a.raw, recs, "e1_n")]
+        S["e2"] = resources.summary(e1dirs) if e1dirs else {}
+        per_run, S["e6"] = faults(a.raw, recs, a.e6_bootstrap)
+        S["fault_runs"] = per_run
+        S["fault_tables"] = fault_tables(per_run)
     S["e7"] = adaptive(a.raw, recs, S["e6"])
+    S["cost"] = campaign_cost(a.raw, recs)
     S["runs"] = {"valid": sum(1 for r in recs if r.get("valid")), "stored": len(recs),
                  "valid_by_config": {c: sum(1 for r in recs if r["config"] == c and r.get("valid"))
                                      for c in sorted({r["config"] for r in recs})}}

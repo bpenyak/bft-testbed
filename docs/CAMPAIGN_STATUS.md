@@ -1,16 +1,23 @@
 # Campaign status (paper 4 / dissertation ch. 4)
 
-Updated: **2026-12-16**. Repo: `bpenyak/bft-testbed`. Results branch: `campaign-data`.
+Updated: **2026-12-18**. Repo: `bpenyak/bft-testbed`. Results branch: `campaign-data`.
 
 ## Progress (capped by `need_valid`)
 
 | Block | Status | Valid |
 |-------|--------|-------|
 | E1 TPSmax \(n\in\{4,5,6,8,10\}\) | **done** | 5/5 each (n=5: 6) |
-| E4 crash \(f\)/\(f+1\) | n=4 **done** | e4_n4 3/3; other n pending |
-| E5-core | **in progress** | ≥1/3 on delay200, skew5, partition55, loss25, selective |
-| E6–E7 | after E5 | pilots OK |
-| **Campaign** | ~**33/94** | `campaign.yml` unpaused |
+| E4 crash \(f\)/\(f+1\) | **done** | 3/3 each n |
+| E5-core + e5n6 silent | **done** | 3/3 each |
+| E7 controller | **done** | baseline/fault_ramp/load_osc 5/5 |
+| **Campaign** | **94/94** | complete |
+| E7b (ABC plan, 2026-12-19): `e7b_static_fault_ramp`, `e7b_tau09_fault_ramp`, `e7b_tau09_baseline` | queued (7 starts each) | 0/5 each |
+
+E7b: the E6b gate on the detector failed (test split: +0.05 p_d vs the +0.10 required), so the
+detector is not changed. Two cheap arms remain: static QBFT (controller in shadow mode; the twin
+of `e7_fault_ramp`) and the override threshold below 1/n (tau = 0.09), which on E7 fault_ramp
+would have fired 29-45 s after onset with no false flag in 4.6 h of healthy runs
+(`analysis/tau_replay.py`, `analysis/static_vs_adaptive.py`).
 
 Median `TPSmax_cap` (tx/s): n=4 **3204**, n=5 **3021**, n=6 **2628**, n=8 **2710**, n=10 **2617**.  
 Raw \(L_r(10)\approx2617\) ≪ MMC case-(ii) threshold (~75k at \(d=2\)) → **60 validators not certifiable** under the MMC load model (expected outcome).
@@ -18,7 +25,7 @@ Raw \(L_r(10)\approx2617\) ≪ MMC case-(ii) threshold (~75k at \(d=2\)) → **6
 ## Ops notes
 
 - RTT verify tolerance **±15 ms**; Besu `--sync-min-peers=1`.
-- E1 adaptive: stop coarse on `generator_ok=false` or p95≥15 s; recover drain before fine; extend fine until capacity fail.
-- Orchestrator scans **full** pending queue for jobs that fit free slots (do not stall behind `e1_n10`).
+- E7 baseline/load_osc needed queue reps 8–14 after pre-gate-fix invalids exhausted 1–7 (`1c85c25`).
+- Next: `python analysis/fetch.py` → `python analysis/run_all.py` → `numbers.tex`.
 
 Workstation: `python campaign/status.py`, `python campaign/watch_once.py`.
