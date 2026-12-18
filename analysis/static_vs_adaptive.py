@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Adaptive controller vs static QBFT on data that already exist (no new runs).
+"""E7b: static QBFT vs the controller with two override thresholds, on E7 fault_ramp.
 
-Static arm:   e5_silent_k1  - silent validator (rank 9) from t_f = 150 s, lambda = 0.5 TPSmax,
-              n = 10, no controller.
-Adaptive arm: e7_fault_ramp - the same silent validator from t_f = 240 s at the same lambda,
-              controller of Section 6 (PROTECT replaces it by a standby validator).
-Reference:    e7_baseline   - no fault.
-All three: one Poisson stream at 0.5 TPSmax_cap(10) (matrix.yaml / make_configs.py).
+Arms (all n = 10, one Poisson stream at 0.5 TPSmax_cap, silent validator rank 9 from t_1 = 240 s
+and rank 8 from t_2 = t_1 + 360 s, both until t_1 + 720 s):
+  Static   e7b_static_fault_ramp   controller in shadow mode (decisions logged, set unchanged)
+  Tau14    e7_fault_ramp           rule (3), tau = 0.14 (one flag of ten = B 0.1 does not fire)
+  Tau09    e7b_tau09_fault_ramp    rule (3), tau = 0.09 (one flag fires PROTECT)
+Healthy reference: e7_baseline (tau = 0.14) and e7b_tau09_baseline (tau = 0.09), no faults.
 
-For every run the transactions are binned by the commit time (block timestamp) in 10 s steps;
-a step is `healthy` if the p95 inclusion latency of the transactions committed in the last 30 s
-is <= 5 s (the rule of the pass criterion). Per run: p95 over [t_f + 90 s, t_f + 360 s]
-(adaptive arm: before the second fault), share of healthy steps in the same window, and the time
-from t_f until the first healthy step that stays healthy for 60 s (None: never).
-Output data/processed/static_vs_adaptive.json and \\resSA* macros of numbers.tex.
+Per run and phase (k1 = [t_1 + 90, t_2], k2 = [t_2 + 90, t_2 + 330]; 90 s = window of the
+detector plus the actuation latency):
+  p95        p95 inclusion latency (block timestamp - t_send) of the transactions committed in it
+  healthy    share of 10 s steps whose p95 over the last 30 s is <= 5 s (the pass rule)
+  t_healthy  seconds from the phase onset to the first step that stays healthy for 60 s (None: never)
+  ratio      committed / offered transactions in the phase window
+Healthy runs: PROTECT switches per hour and p95 of the whole run.
+Output: data/processed/static_vs_adaptive.json and \\resSA* macros of numbers.tex.
 """
 import argparse
 import glob
@@ -32,65 +34,86 @@ from faults_an import generator_dir  # noqa: E402
 from theorem2prime import update_numbers  # noqa: E402
 
 PAPER = os.path.normpath(os.path.join(HERE, "..", ".."))
+ARMS = {"Static": "e7b_static_fault_ramp", "TauFourteen": "e7_fault_ramp",
+        "TauNine": "e7b_tau09_fault_ramp"}
+HEALTHY = {"TauFourteen": "e7_baseline", "TauNine": "e7b_tau09_baseline"}
 
 
-def tx_latencies(gen, blocks):
+def load(run_dir):
+    gen = generator_dir(run_dir)
+    blocks = _jlines(os.path.join(gen, "blocks.jsonl"))
     df = pd.read_csv(os.path.join(gen, "submissions.csv.gz"), usecols=["t_send", "ok", "block"])
-    df = df[(df.ok == 1) & df.block.notna()]
     ts = {b["number"]: b["timestamp"] for b in blocks}
+    sent = df.t_send.to_numpy(float)
+    df = df[(df.ok == 1) & df.block.notna()]
     df = df.assign(bt=df.block.map(ts)).dropna(subset=["bt"])
     bt = df.bt.to_numpy(float)
     lat = (df.bt - df.t_send).clip(lower=0).to_numpy(float)
     o = np.argsort(bt)
-    return bt[o], lat[o]
-
-
-def analyse(run_dir, t_ref_from_fault=True):
-    gen = generator_dir(run_dir)
-    blocks = _jlines(os.path.join(gen, "blocks.jsonl"))
     faults = []
     for d in glob.glob(os.path.join(run_dir, "run-job-*")):
         faults += _jlines(os.path.join(d, "faults.jsonl"))
-    applies = sorted(f["t"] for f in faults if f["event"] == "apply")
-    bt, lat = tx_latencies(gen, blocks)
-    steps = _jlines(os.path.join(gen, "steps.jsonl"))
-    t_end = max(b["timestamp"] for b in blocks)
-    if t_ref_from_fault and applies:
-        t_f = applies[0]
-        t_stop = applies[1] if len(applies) > 1 else t_f + 360
-        t_stop = min(t_stop, t_f + 360)
-    else:                                    # no fault: a window of the same length after warm-up
-        t_f = steps[0]["window"][0] + 240 if steps else bt[0] + 240
-        t_stop = t_f + 360
-
-    def p95(t0, t1):
-        i, j = np.searchsorted(bt, t0, "right"), np.searchsorted(bt, t1, "right")
-        return float(np.percentile(lat[i:j], 95)) if j - i >= 20 else None
-
-    grid = np.arange(t_f, min(t_stop, t_end), 10.0)
-    series = [(float(t), p95(t - 30, t)) for t in grid]
-    healthy = [(t, v is not None and v <= 5.0) for t, v in series]
-    win = [(t, h) for (t, h) in healthy if t >= t_f + 90]
-    first = None
-    for i, (t, h) in enumerate(healthy):
-        if h and all(x for _, x in healthy[i:i + 6]) and len(healthy[i:i + 6]) == 6:
-            first = t - t_f
-            break
-    sent = [e for e in _jlines(os.path.join(gen, "switches.jsonl"))
-            if e["event"] == "actuation_effective"] if os.path.exists(
+    sw = _jlines(os.path.join(gen, "switches.jsonl")) if os.path.exists(
         os.path.join(gen, "switches.jsonl")) else []
-    return {"run": os.path.basename(os.path.normpath(run_dir)),
-            "p95_window_s": p95(t_f + 90, t_stop),
-            "healthy_share": (sum(h for _, h in win) / len(win)) if win else None,
-            "t_first_healthy_s": first,
-            "actuation_after_onset_s": (sent[0]["t"] - t_f) if sent and applies else None,
-            "n_steps": len(win)}
+    return {"bt": bt[o], "lat": lat[o], "sent": np.sort(sent), "sw": sw,
+            "applies": sorted(f["t"] for f in faults if f["event"] == "apply"),
+            "blocks": blocks}
+
+
+def p95(R, t0, t1, minimum=20):
+    i, j = np.searchsorted(R["bt"], t0, "right"), np.searchsorted(R["bt"], t1, "right")
+    return float(np.percentile(R["lat"][i:j], 95)) if j - i >= minimum else None
+
+
+def phase(R, t_on, t0, t1):
+    steps = [(t, p95(R, t - 30, t)) for t in np.arange(t0, t1, 10.0)]
+    ok = [(t, v is not None and v <= 5.0) for t, v in steps]
+    first = None
+    for i, (t, h) in enumerate(ok):
+        if len(ok[i:i + 6]) == 6 and all(x for _, x in ok[i:i + 6]):
+            first = t - t_on
+            break
+    i, j = np.searchsorted(R["bt"], t0, "right"), np.searchsorted(R["bt"], t1, "right")
+    s0, s1 = np.searchsorted(R["sent"], t0, "left"), np.searchsorted(R["sent"], t1, "right")
+    return {"p95": p95(R, t0, t1),
+            "healthy": sum(h for _, h in ok) / len(ok) if ok else None,
+            "t_healthy": first,
+            "ratio": (j - i) / (s1 - s0) if s1 > s0 else None}
+
+
+def fault_run(d):
+    R = load(d)
+    t1 = R["applies"][0]
+    t2 = R["applies"][1] if len(R["applies"]) > 1 else t1 + 360
+    eff = [e for e in R["sw"] if e["event"] == "actuation_effective"]
+    prot = [e for e in R["sw"] if e["event"] == "switch" and e["to"] == "PROTECT"]
+    return {"run": os.path.basename(d), "k1": phase(R, t1, t1 + 90, t2),
+            "k2": phase(R, t2, t2 + 90, t2 + 330),
+            "first_protect_s": (prot[0]["t"] - t1) if prot else None,
+            "first_effective_s": (eff[0]["t"] - t1) if eff else None,
+            "n_protect": len(prot)}
+
+
+def healthy_run(d):
+    R = load(d)
+    t0, t1 = R["bt"][0] + 120, R["bt"][-1]
+    hours = (t1 - t0) / 3600
+    prot = [e for e in R["sw"] if e["event"] == "switch" and e["to"] == "PROTECT"
+            and e["t"] > t0]
+    return {"run": os.path.basename(d), "p95": p95(R, t0, t1), "hours": hours,
+            "n_protect": len(prot)}
 
 
 def run_dirs(raw, cfg):
     recs = json.load(open(os.path.join(raw, "results.json")))
     return [os.path.join(raw, cfg, str(r["run_id"])) for r in recs
-            if r.get("valid") and r["config"] == cfg and r.get("run_id")]
+            if r.get("valid") and r["config"] == cfg and r.get("run_id")
+            and os.path.isdir(os.path.join(raw, cfg, str(r["run_id"])))]
+
+
+def med(v, fmt="{:.1f}"):
+    v = [x for x in v if x is not None]
+    return fmt.format(statistics.median(v)) if v else "n/a"
 
 
 def main():
@@ -99,28 +122,48 @@ def main():
     ap.add_argument("--out", default=os.path.join(PAPER, "data", "processed",
                                                   "static_vs_adaptive.json"))
     a = ap.parse_args()
-    arms = {"Static": ("e5_silent_k1", True), "Adaptive": ("e7_fault_ramp", True),
-            "Healthy": ("e7_baseline", False)}
-    res, m = {}, {}
-    for arm, (cfg, from_fault) in arms.items():
-        rows = [analyse(d, from_fault) for d in run_dirs(a.raw, cfg)]
-        res[arm] = rows
-        p = [r["p95_window_s"] for r in rows if r["p95_window_s"] is not None]
-        h = [r["healthy_share"] for r in rows if r["healthy_share"] is not None]
-        f = [r["t_first_healthy_s"] for r in rows]
+    res, m = {"fault_ramp": {}, "healthy": {}}, {}
+    for arm, cfg in ARMS.items():
+        rows = []
+        for d in run_dirs(a.raw, cfg):
+            try:
+                rows.append(fault_run(d))
+            except Exception as exc:
+                print("skip", d, repr(exc))
+        res["fault_ramp"][arm] = rows
         m[f"resSA{arm}Runs"] = str(len(rows))
-        m[f"resSA{arm}P"] = f"{statistics.median(p):.1f}" if p else "n/a"
-        m[f"resSA{arm}Pmin"] = f"{min(p):.1f}" if p else "n/a"
-        m[f"resSA{arm}Pmax"] = f"{max(p):.1f}" if p else "n/a"
-        m[f"resSA{arm}Healthy"] = f"{100 * statistics.median(h):.0f}\\,\\%" if h else "n/a"
-        ok = [x for x in f if x is not None]
-        m[f"resSA{arm}Recovered"] = f"{len(ok)}/{len(f)}"
-        m[f"resSA{arm}TFirst"] = f"{statistics.median(ok):.0f}" if ok else "n/a"
-        print(arm, cfg, len(rows), "p95", [round(x, 1) for x in p], "healthy",
-              [round(x, 2) for x in h], "t_first", f, flush=True)
+        for ph in ("k1", "k2"):
+            P = {"k1": "KOne", "k2": "KTwo"}[ph]
+            col = lambda key: [r[ph][key] for r in rows]          # noqa: E731
+            m[f"resSA{arm}{P}P"] = med(col("p95"))
+            m[f"resSA{arm}{P}Healthy"] = (med([100 * x if x is not None else None
+                                               for x in col("healthy")], "{:.0f}") + "\\,\\%")
+            ok = [x for x in col("t_healthy") if x is not None]
+            m[f"resSA{arm}{P}Recovered"] = f"{len(ok)}/{len(rows)}"
+            m[f"resSA{arm}{P}THealthy"] = med(col("t_healthy"), "{:.0f}")
+            m[f"resSA{arm}{P}Ratio"] = med([100 * x if x is not None else None
+                                            for x in col("ratio")], "{:.1f}") + "\\,\\%"
+        m[f"resSA{arm}FirstProtect"] = med([r["first_protect_s"] for r in rows], "{:.0f}")
+        m[f"resSA{arm}FirstEffective"] = med([r["first_effective_s"] for r in rows], "{:.0f}")
+        print(arm, cfg, len(rows), {k: v for k, v in m.items() if k.startswith(f"resSA{arm}")},
+              flush=True)
+    for arm, cfg in HEALTHY.items():
+        rows = []
+        for d in run_dirs(a.raw, cfg):
+            try:
+                rows.append(healthy_run(d))
+            except Exception as exc:
+                print("skip", d, repr(exc))
+        res["healthy"][arm] = rows
+        hours = sum(r["hours"] for r in rows)
+        m[f"resSA{arm}HealthyRuns"] = str(len(rows))
+        m[f"resSA{arm}HealthyHours"] = f"{hours:.1f}"
+        m[f"resSA{arm}HealthyProtect"] = str(sum(r["n_protect"] for r in rows))
+        m[f"resSA{arm}HealthyP"] = med([r["p95"] for r in rows])
+        print("healthy", arm, cfg, len(rows), m[f"resSA{arm}HealthyProtect"], flush=True)
     json.dump(res, open(a.out, "w"), indent=1)
     update_numbers(os.path.join(PAPER, "numbers.tex"), m,
-                   "% --- static vs adaptive (analysis/static_vs_adaptive.py) ---")
+                   "% --- E7b static vs adaptive (analysis/static_vs_adaptive.py) ---")
 
 
 if __name__ == "__main__":

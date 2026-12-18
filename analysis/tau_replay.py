@@ -27,6 +27,10 @@ DET = {"D0": {"kind": "slots", "w": 6, "theta": 0.5, "hold": 0},
        "L12": {"kind": "last", "w": 12, "hold": 0}}
 
 
+DNAME = {"D0": "DZero", "L6": "LSix", "L12": "LTwelve"}      # no digits in macro names
+TNAME = {0.14: "Fourteen", 0.09: "Nine"}
+
+
 def series(run, variant):
     """B_hat per epoch from the samples of e6b.evaluate (all epochs after the settle time)."""
     s = e6b.evaluate([((str(id(run)), "0"), run)], variant)
@@ -77,7 +81,7 @@ def main():
                 hours += len(B) * 10.0 / 3600
             out[f"{det}_tau{tau}"] = {"protect": n_p, "epochs_over": n_over, "epochs": n_ep,
                                      "hours": hours, "per_hour": n_p / hours}
-            key = f"resTau{det}T{int(round(tau * 100)):02d}"
+            key = f"resTau{DNAME[det]}T{TNAME[tau]}"
             m[key + "PerH"] = f"{n_p / hours:.1f}"
             m[key + "Over"] = f"{100 * n_over / n_ep:.1f}\\,\\%"
             print(det, tau, out[f"{det}_tau{tau}"], flush=True)

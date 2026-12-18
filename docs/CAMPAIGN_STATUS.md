@@ -11,13 +11,18 @@ Updated: **2026-12-18**. Repo: `bpenyak/bft-testbed`. Results branch: `campaign-
 | E5-core + e5n6 silent | **done** | 3/3 each |
 | E7 controller | **done** | baseline/fault_ramp/load_osc 5/5 |
 | **Campaign** | **94/94** | complete |
-| E7b (ABC plan, 2026-12-19): `e7b_static_fault_ramp`, `e7b_tau09_fault_ramp`, `e7b_tau09_baseline` | queued (7 starts each) | 0/5 each |
+| E7b (ABC plan): `e7b_static_fault_ramp`, `e7b_tau09_fault_ramp`, `e7b_tau09_baseline` | **done** (19.12.2026 01:00) | 5/5 each, 109/109 |
 
 E7b: the E6b gate on the detector failed (test split: +0.05 p_d vs the +0.10 required), so the
 detector is not changed. Two cheap arms remain: static QBFT (controller in shadow mode; the twin
 of `e7_fault_ramp`) and the override threshold below 1/n (tau = 0.09), which on E7 fault_ramp
 would have fired 29-45 s after onset with no false flag in 4.6 h of healthy runs
 (`analysis/tau_replay.py`, `analysis/static_vs_adaptive.py`).
+
+E7b result (medians, 5 runs per arm): p95 latency with one silent validator 10.6 s static,
+10.5 s at tau = 0.14, 2.0 s at tau = 0.09 (fault-free 2.0 s); with two silent validators 11.5 s,
+2.0 s, 2.0 s. tau = 0.09: first PROTECT 35 s after onset, new set in a block after 46 s,
+0 PROTECT in 5 fault-free runs (as tau = 0.14).
 
 Median `TPSmax_cap` (tx/s): n=4 **3204**, n=5 **3021**, n=6 **2628**, n=8 **2710**, n=10 **2617**.  
 Raw \(L_r(10)\approx2617\) ≪ MMC case-(ii) threshold (~75k at \(d=2\)) → **60 validators not certifiable** under the MMC load model (expected outcome).
