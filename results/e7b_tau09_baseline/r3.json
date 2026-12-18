@@ -1,0 +1,180 @@
+{
+ "name": "e7b_tau09_baseline#3",
+ "experiment": "E7b",
+ "n": 10,
+ "summary": {
+  "tpsmax_cap": 1310.221202003339,
+  "tpsmax_cap_lambda": 1309.0,
+  "first_fail_cap_lambda": null,
+  "limited_by_cap": "not_reached",
+  "tpsmax_l5": 1310.221202003339,
+  "tpsmax_l5_lambda": 1309.0,
+  "first_fail_l5_lambda": null,
+  "limited_by_l5": "not_reached",
+  "steps_run": 1,
+  "generator_ok": true,
+  "valid_for_fit": false,
+  "name": "e7b_tau09_baseline#3",
+  "experiment": "E7b",
+  "n": 10,
+  "seed": 20273803,
+  "t0": 1797618909.9021997,
+  "t_end": 1797620159.1296248,
+  "excluded_endpoints": [],
+  "poller_errors": 0
+ },
+ "gates": {
+  "V1_mesh_rtt": true,
+  "V2_cpu_recorded": true,
+  "V3_generator": true,
+  "V4_clock_offset_lt_5ms": true,
+  "V8_faults_applied": true
+ },
+ "valid": true,
+ "nodes": {
+  "0": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "1": {
+   "role": "validator",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "region": "eastus2"
+  },
+  "2": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "WestUS3"
+  },
+  "3": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "WestUS3"
+  },
+  "4": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "5": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "eastus2"
+  },
+  "6": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "region": "eastus"
+  },
+  "7": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "northcentralus"
+  },
+  "8": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "southcentralus"
+  },
+  "9": {
+   "role": "validator",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "southcentralus"
+  },
+  "10": {
+   "role": "standby",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "region": "eastus2"
+  },
+  "11": {
+   "role": "standby",
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "region": "westus2"
+  },
+  "12": {
+   "role": "standby",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "region": "WestUS3"
+  },
+  "13": {
+   "role": "generator",
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "region": "eastus2"
+  }
+ },
+ "clock_offset_ms": {
+  "0": 2e-05,
+  "1": -0.009829000000000001,
+  "8": -0.100434,
+  "9": 0.001444,
+  "10": 0.003522,
+  "11": -0.010878,
+  "12": 0.0,
+  "13": -0.005161000000000001,
+  "2": -0.001804,
+  "3": -0.000267,
+  "4": -1.4999999999999999e-05,
+  "5": -0.019052,
+  "6": -0.0025610000000000003,
+  "7": -4.3e-05
+ },
+ "proposers_in_windows": [
+  "0x184e6055aa98985dae804fc93779d537d40b0c4b",
+  "0x36d93c489c6b6ff27e1dc046a211e5a2127f5d2f",
+  "0x3ebf9a896186bae23656b472f3b62c8f3508395c",
+  "0x59eb8e8dcd243461bd7b38a56a60a4826000e70a",
+  "0x820e44f1b08b97b4cf4930ec440a64c3928c5b18",
+  "0x87f06183b65f556560035b8063e830e3a770c399",
+  "0xa64d99e1c301b77d393b3f4e1684482ef1cc76ad",
+  "0xc226ab67b4580cd9999fee618b9382b18e7cac06",
+  "0xcb60ff7889690f1c026f09a785f491d271e7f3f7",
+  "0xf3b03addcdf9e4890fe848ebc51194ec2dd37901"
+ ],
+ "spares": 4,
+ "faults": [],
+ "steps": [
+  {
+   "lambda": 1309.0,
+   "window": [
+    1797618909.9021997,
+    1797620109.9021997
+   ],
+   "blocks": 600,
+   "committed_tps": 1310.221202003339,
+   "offered_tps": 1310.2641666666666,
+   "committed_ratio": 0.9999672091594805,
+   "offered_within_4sigma": true,
+   "sent": 1572317,
+   "rejected": 0,
+   "reject_share": 0.0,
+   "reject_explicit_share": 0.0,
+   "transport_fail_share": 0.0,
+   "gen_drops": 0,
+   "latency_p50_s": 2.952000379562378,
+   "latency_p95_s": 3.8988224506378173,
+   "not_included": 0,
+   "max_gas_fraction": 7.094658194262139e-09,
+   "latency_p95_first_half_s": 3.9162325859069824,
+   "latency_p95_second_half_s": 3.8830210804939265,
+   "committed_ok": true,
+   "stationary": true,
+   "pass_cap": true,
+   "fail_reason_cap": null,
+   "pass_l5": true,
+   "fail_reason_l5": null,
+   "strict_m3": false,
+   "step": 0,
+   "phase": "steady",
+   "generator_lag_p99_s": 0.001249074935913086,
+   "generator_cpu": 0.20819359703283885,
+   "senders_retired": 0,
+   "generator_ok": true
+  }
+ ],
+ "no_mesh": false,
+ "config": "e7b_tau09_baseline",
+ "rep": 3,
+ "run_id": 50359610522,
+ "stored_utc": "2026-12-18T18:57:34Z"
+}
