@@ -61,9 +61,13 @@ are not in the queue yet.
 
 ## Protocol v1.2 queued 21.12.2026 12:04 UTC (commit bbcc4f0)
 
-Queue: 73 entries. E11 (15 starts, 3 valid per config) waits for the 5th valid `e1_n10`
-(`e1_n10#8` dispatched 11:31 UTC); E9 at n = 10 with the control `e9_n10_k0` (28 starts) waits for
-3 valid `e11_silent_k1_rt4`; E10 (30 starts) waits for 5 valid `e9_n10_k1`.
+`e1_n10#8` (50791095271) completed valid at 12:41 UTC — `e1_n10` **5/5** (reps 1,5,6,7,8;
+#3 remains invalid). Paper numbers regenerated 21.12.2026 (E1 fit + unified only; full
+`run_all` was aborted as too slow on E4–E6): L_r 2346→2329, TPS_r 2583→2563, B1 391→388,
+n_cap(150,d=1) 156→155; s, ν, B2, shortfall, D60, n_cap(election) unchanged at printed
+precision. E11 is running (`e11_e1_n10_rt4#1` and `e11_silent_k1_rt4#1` done;
+`e11_silent_k2_rt4#1` in progress as of 14:21 UTC). E9 waits for 3 valid `e11_silent_k1_rt4`;
+E10 waits for 5 valid `e9_n10_k1`.
 
 Pilots (rep 0, not counted):
 
