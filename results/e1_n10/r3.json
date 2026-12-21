@@ -37,14 +37,14 @@
   "poller_errors": 0
  },
  "gates": {
-  "V1_mesh_rtt": true,
+  "V1_mesh_rtt": false,
   "V2_cpu_recorded": true,
   "V3_generator": true,
   "V4_clock_offset_lt_5ms": true,
   "V5_limited_by_capacity": true,
   "V6_all_validators_propose": true
  },
- "valid": true,
+ "valid": false,
  "nodes": {
   "0": {
    "role": "validator",
@@ -592,6 +592,7 @@
  "rep": 3,
  "run_id": 49695094785,
  "stored_utc": "2026-12-16T02:38:33Z",
- "invalid_reason": null,
- "note": "V1 re-evaluated: RTT tolerance raised to 15 ms (was sole failing gate; TPSmax_cap and V5 OK)"
+ "invalid_reason": [
+  "V1_mesh_rtt"
+ ]
 }
