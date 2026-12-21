@@ -97,7 +97,7 @@ def pattern(n, pos):
 
 def kappa(period, rt, L=L_REQ, q=Q):
     G = period + rt
-    return 2 + ((G - L) / (1 - q) - G) / period
+    return round(2 + ((G - L) / (1 - q) - G) / period, 9)
 
 
 def segments(faults, t_end):
@@ -124,51 +124,58 @@ def segments(faults, t_end):
     return merged
 
 
+def run_rows(d, cfgname):
+    """Fault segments of one run directory: model against measurement."""
+    rows = []
+    cfg, blocks, rank_addr, faults = load_run(d)
+    n, period, rt = cfg["n"], cfg["besu"]["block_period_s"], cfg["besu"]["request_timeout_s"]
+    f = (n - 1) // 3
+    prep = e6b.prepare(d)
+    vals = sorted(prep["validators"])
+    gen = generator_dir(d)
+    blocks = sorted(blocks, key=lambda b: b["number"])
+    ts = {b["number"]: float(b["timestamp"]) for b in blocks}
+    seen = {b["number"]: float(b["t_seen"]) for b in blocks}
+    sub = pd.read_csv(os.path.join(gen, "submissions.csv.gz"),
+                      usecols=["t_send", "ok", "block"])
+    sub = sub[sub.ok == 1]
+    t_all = np.sort(sub.t_send.to_numpy(float))
+    sub = sub[sub.block.notna()]
+    sub = sub.assign(bt=sub.block.map(ts), bs=sub.block.map(seen)).dropna(subset=["bt"])
+    for t0, t1, ranks in segments(faults, ts[blocks[-1]["number"]]):
+        k = len(ranks)
+        if not 1 <= k <= f or t1 - t0 < 200:
+            continue
+        w0, w1 = t0 + 60, t1 - 5
+        pos = sorted(vals.index(rank_addr[r]) for r in ranks if rank_addr.get(r) in vals)
+        if len(pos) != k:
+            continue
+        gaps = cycle_gaps(n, pos, period, rt)
+        lam = (np.searchsorted(t_all, w1) - np.searchsorted(t_all, w0)) / (w1 - w0)
+        w = sub[(sub.bt >= w0) & (sub.bt <= w1)]
+        if len(w) < 1000:
+            continue
+        wb = [b for b in blocks if w0 <= b["timestamp"] <= w1]
+        obs = np.diff([b["timestamp"] for b in wb])
+        big = [(b["tx"], g) for b, g in zip(wb[1:], obs) if g >= period + rt - 1]
+        rows.append({
+            "config": cfgname, "run": os.path.basename(d), "n": n, "k": k, "lambda": lam,
+            "positions": pos, "isolated": max(gaps) <= period + rt,
+            "pattern": pattern(n, pos), "gap_max": max(gaps),
+            "ratio": len(w) / (lam * (w1 - w0)),
+            "pred": quantile_wait(gaps), "cycle_pred": sum(gaps),
+            "cycle_meas": float(np.sum(obs)) / max(1, len(obs)) * (n - k),
+            "meas": float((w.bt - w.t_send).quantile(Q)),
+            "meas_seen": float((w.bs - w.t_send).quantile(Q)),
+            "absorb": (statistics.median(tx / (lam * g) for tx, g in big) if big else None),
+        })
+    return rows
+
+
 def latency_rows(raw, cfgname):
     rows = []
     for d in run_dirs(raw, cfgname):
-        cfg, blocks, rank_addr, faults = load_run(d)
-        n, period, rt = cfg["n"], cfg["besu"]["block_period_s"], cfg["besu"]["request_timeout_s"]
-        f = (n - 1) // 3
-        prep = e6b.prepare(d)
-        vals = sorted(prep["validators"])
-        gen = generator_dir(d)
-        blocks = sorted(blocks, key=lambda b: b["number"])
-        ts = {b["number"]: float(b["timestamp"]) for b in blocks}
-        seen = {b["number"]: float(b["t_seen"]) for b in blocks}
-        sub = pd.read_csv(os.path.join(gen, "submissions.csv.gz"),
-                          usecols=["t_send", "ok", "block"])
-        sub = sub[sub.ok == 1]
-        t_all = np.sort(sub.t_send.to_numpy(float))
-        sub = sub[sub.block.notna()]
-        sub = sub.assign(bt=sub.block.map(ts), bs=sub.block.map(seen)).dropna(subset=["bt"])
-        for t0, t1, ranks in segments(faults, ts[blocks[-1]["number"]]):
-            k = len(ranks)
-            if not 1 <= k <= f or t1 - t0 < 200:
-                continue
-            w0, w1 = t0 + 60, t1 - 5
-            pos = sorted(vals.index(rank_addr[r]) for r in ranks if rank_addr.get(r) in vals)
-            if len(pos) != k:
-                continue
-            gaps = cycle_gaps(n, pos, period, rt)
-            lam = (np.searchsorted(t_all, w1) - np.searchsorted(t_all, w0)) / (w1 - w0)
-            w = sub[(sub.bt >= w0) & (sub.bt <= w1)]
-            if len(w) < 1000:
-                continue
-            wb = [b for b in blocks if w0 <= b["timestamp"] <= w1]
-            obs = np.diff([b["timestamp"] for b in wb])
-            big = [(b["tx"], g) for b, g in zip(wb[1:], obs) if g >= period + rt - 1]
-            rows.append({
-                "config": cfgname, "run": os.path.basename(d), "n": n, "k": k, "lambda": lam,
-                "positions": pos, "isolated": max(gaps) <= period + rt,
-                "pattern": pattern(n, pos), "gap_max": max(gaps),
-                "ratio": len(w) / (lam * (w1 - w0)),
-                "pred": quantile_wait(gaps), "cycle_pred": sum(gaps),
-                "cycle_meas": float(np.sum(obs)) / max(1, len(obs)) * (n - k),
-                "meas": float((w.bt - w.t_send).quantile(Q)),
-                "meas_seen": float((w.bs - w.t_send).quantile(Q)),
-                "absorb": (statistics.median(tx / (lam * g) for tx, g in big) if big else None),
-            })
+        rows += run_rows(d, cfgname)
     return rows
 
 
