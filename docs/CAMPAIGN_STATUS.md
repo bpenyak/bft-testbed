@@ -111,3 +111,7 @@ Pipeline changes P1-P5 first; nothing is in `campaign/queue.json` yet.
 - Next: `python analysis/fetch.py` → `python analysis/run_all.py` → `numbers.tex`.
 
 Workstation: `python campaign/status.py`, `python campaign/watch_once.py`.
+
+## E11 e1_n10_rt4 V5 stalls (21.12.2026 evening)
+
+`e11_e1_n10_rt4#3` and `#4` invalid: after coarse fail at lambda=2500 the fine phase never recovered (all downward steps failed); measured TPSmax empty so V5 false. `#1`/`#2` ok (~2092 / ~2187). Fix `578be1e`: extra recover after first fine stall + coarse capacity fallback for V5; longer recover in config; queue reps 6-8. `#5` was already running on the old code.
