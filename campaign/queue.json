@@ -1,6 +1,6 @@
 {
  "paused": false,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan).",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan). v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; 5 starts, 3 valid). Not queued: e9_n4_k1, e9_n6_k1 (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD).",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -30,7 +30,20 @@
   "e7_load_osc": 5,
   "e7b_static_fault_ramp": 5,
   "e7b_tau09_fault_ramp": 5,
-  "e7b_tau09_baseline": 5
+  "e7b_tau09_baseline": 5,
+  "e11_silent_k1_rt4": 3,
+  "e11_silent_k2_rt4": 3,
+  "e11_e1_n10_rt4": 3,
+  "e9_n10_k0": 3,
+  "e9_n10_k1": 5,
+  "e9_n10_k2": 5,
+  "e9_n10_k3": 5,
+  "e10_flap20": 3,
+  "e10_flap60": 3,
+  "e10_flap120": 3,
+  "e10_exhaust": 3,
+  "e10_adjacent_static": 3,
+  "e10_adjacent": 3
  },
  "entries": [
   {
@@ -952,6 +965,371 @@
    "config": "e7b_tau09_fault_ramp",
    "rep": 7,
    "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k1_rt4",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k2_rt4",
+   "rep": 1,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k2_rt4",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k1_rt4",
+   "rep": 2,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k2_rt4",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k1_rt4",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 3,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k1_rt4",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k2_rt4",
+   "rep": 4,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k1_rt4",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_silent_k2_rt4",
+   "rep": 5,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 1,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 1,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 1,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 1,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 2,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 2,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 2,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 2,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 3,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 3,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 3,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 3,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 4,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 4,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 4,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 4,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 5,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 5,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 5,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 5,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 6,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 6,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 6,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 6,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k3",
+   "rep": 7,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k2",
+   "rep": 7,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 7,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k0",
+   "rep": 7,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e10_flap60",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_exhaust",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap20",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap120",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent_static",
+   "rep": 1,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_exhaust",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap60",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap20",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap120",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent_static",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent",
+   "rep": 2,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap20",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent_static",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_exhaust",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap120",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap60",
+   "rep": 3,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap20",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent_static",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap60",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap120",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_exhaust",
+   "rep": 4,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent",
+   "rep": 5,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_exhaust",
+   "rep": 5,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap120",
+   "rep": 5,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap60",
+   "rep": 5,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_flap20",
+   "rep": 5,
+   "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e10_adjacent_static",
+   "rep": 5,
+   "requires": "e9_n10_k1"
   }
  ]
 }

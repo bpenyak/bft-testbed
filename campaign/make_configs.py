@@ -255,6 +255,14 @@ def e11():
     return names + ["e11_e1_n10_rt4"]
 
 
+# Cells of protocol v1.2 kept out of the queue until their pilot passes. Pilot e9_n4_k1#0
+# (run 50761987278, 21.12.2026) was invalid: with three usable RPC endpoints the offered rate
+# stopped at about 2170 TPS (generator drops at max_inflight from lambda = 2200 on), every
+# later step "passed" at that same operating point, and the search ran into the run timeout.
+# e9_n6_k1 (five usable endpoints) is held with it until the cause is understood.
+V12_HOLD = {"e9_n4_k1", "e9_n6_k1"}
+
+
 def queue_v12(q, have):
     """Protocol v1.2 entries: E11 first, then E9, then E10 (chained by `requires`)."""
     rng = random.Random(20270503)
@@ -264,6 +272,7 @@ def queue_v12(q, have):
              "e1_n" + c.split("_")[1][1:]),
             (e10(), 5, 3, lambda c: "e9_n10_k1")]
     for names, starts, need, req in plan:
+        names = [c for c in names if c not in V12_HOLD]
         for rep in range(1, starts + 1):
             block = [{"config": c, "rep": rep, "requires": req(c)} for c in names]
             rng.shuffle(block)
@@ -274,9 +283,10 @@ def queue_v12(q, have):
     if "v1.2" not in q.get("comment", ""):
         q["comment"] = (q.get("comment", "").rstrip() +
                         " v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then "
-                        "E9 (TPSmax with k silent validators; 7 starts, 5 valid; control "
+                        "E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control "
                         "e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; "
-                        "5 starts, 3 valid).").strip()
+                        "5 starts, 3 valid). Not queued: " + ", ".join(sorted(V12_HOLD)) +
+                        " (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD).").strip()
     return new
 
 
