@@ -27,6 +27,21 @@ E7b result (medians, 5 runs per arm): p95 latency with one silent validator 10.6
 Median `TPSmax_cap` (tx/s): n=4 **3204**, n=5 **3021**, n=6 **2628**, n=8 **2710**, n=10 **2617**.  
 Raw \(L_r(10)\approx2617\) ≪ MMC case-(ii) threshold (~75k at \(d=2\)) → **60 validators not certifiable** under the MMC load model (expected outcome).
 
+## Unified model (21.12.2026) and protocol v1.2 — planned, NOT queued
+
+`analysis/unified.py` (no new runs): latency model of QBFT round changes against all 36
+crash/silent segments of E4, E5 and E7b-static (k <= f). p95 inclusion latency, model vs
+measured: median error 1 %, max 6 % with >= 2 healthy proposers between the faulty ones;
+adjacent pair 28.3-28.8 s vs 29.3 s; "faulty-healthy-faulty" 15-20 % too low; three adjacent
+validators: near halt (1 run). Static QBFT keeps p95 <= 5 s only for n >= 66 k; largest certified
+size for the election peak (m D = 2097 TPS): 10 (d = 2) or 11 (d = 1); resilience over the fault
+ramp: 3 % static, 46 % tau = 0.14, 92 % tau = 0.09.
+
+Next campaign (paper notes, `EXPERIMENT_PROTOCOL.md` section 11): E9 capacity under faults
+psi(n,k); E10 controller vs adaptive adversary (flapping, pool exhaustion, adjacent positions);
+E11 request timeout 4 s (out-of-sample check of the model); optional E12 (IBFT 2.0), E8.
+Pipeline changes P1-P5 first; nothing is in `campaign/queue.json` yet.
+
 ## Ops notes
 
 - RTT verify tolerance **±15 ms**; Besu `--sync-min-peers=1`.
