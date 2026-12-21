@@ -59,7 +59,33 @@ transactions of the window never included); `e9_n4_k1#0` and `e9_n10_k1#0` runni
 attempt of `e9_n4_k1#0` found only 4 eligible runners of 6 and formed no mesh). The v1.2 entries
 are not in the queue yet.
 
-## Unified model (21.12.2026) and protocol v1.2 — planned, NOT queued
+## Protocol v1.2 queued 21.12.2026 12:04 UTC (commit bbcc4f0)
+
+Queue: 73 entries. E11 (15 starts, 3 valid per config) waits for the 5th valid `e1_n10`
+(`e1_n10#8` dispatched 11:31 UTC); E9 at n = 10 with the control `e9_n10_k0` (28 starts) waits for
+3 valid `e11_silent_k1_rt4`; E10 (30 starts) waits for 5 valid `e9_n10_k1`.
+
+Pilots (rep 0, not counted):
+
+| Pilot | Result |
+|---|---|
+| `e11_silent_k2_rt4#0` | valid; inclusion p95 5.49 s, predicted 5.4 s |
+| `e9_n10_k1#0` | valid, capacity-limited; TPSmax_cap 2366 at lambda = 2400; step 2500 stalled (3.6 % never included) |
+| `e9_n10_k3#0` | valid, capacity-limited; TPSmax_cap 2195 at lambda = 2200; step 2300 stalled (28 % never included) |
+| `e9_n4_k1#0` | first attempt: no mesh (4 eligible runners of 6 with 1 spare). Second attempt: **invalid** (V3, V5), 187 min |
+
+`e9_n4_k1` and `e9_n6_k1` are **not queued** (`make_configs.V12_HOLD`). In the n = 4 pilot the
+generator dropped transactions from lambda = 2200 on (limit on RPC requests without a reply), the
+offered rate stayed at about 2170 TPS up to a nominal 4000, and every step "passed" at that same
+operating point because the pass rule compares committed with offered. With three usable
+endpoints the client path, not the network, was the limit. For n = 6 the same arithmetic puts the
+client limit near 3550 TPS against a TPSmax of about 2700, but that cell has not been piloted.
+The same check on E1: in all 25 valid E1 runs the first failing step has no generator drops and
+the offered rate is within 2 % of lambda, so E1 is not affected.
+
+One pilot value per cell is not a result for psi.
+
+## Unified model (21.12.2026) and protocol v1.2 — plan
 
 `analysis/unified.py` (no new runs): latency model of QBFT round changes against all 36
 crash/silent segments of E4, E5 and E7b-static (k <= f). p95 inclusion latency, model vs
