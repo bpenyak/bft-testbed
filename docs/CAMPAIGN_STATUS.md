@@ -1,12 +1,14 @@
 # Campaign status (paper 4 / dissertation ch. 4)
 
-Updated: **2026-12-18**. Repo: `bpenyak/bft-testbed`. Results branch: `campaign-data`.
+Updated: **2026-12-21** (correction for `e1_n10#3`, see the section of 21.12.2026 below; the
+table rows above that section describe the stored records as they were on 19.12.2026).
+Repo: `bpenyak/bft-testbed`. Results branch: `campaign-data`.
 
 ## Progress (capped by `need_valid`)
 
 | Block | Status | Valid |
 |-------|--------|-------|
-| E1 TPSmax \(n\in\{4,5,6,8,10\}\) | **done** | 5/5 each (n=5: 6) |
+| E1 TPSmax \(n\in\{4,5,6,8,10\}\) | n=4,5,6,8 **done**; n=10 **reopened 21.12.2026** | 5/5 each (n=5: 6); n=10: **4/5** |
 | E4 crash \(f\)/\(f+1\) | **done** | 3/3 each n |
 | E5-core + e5n6 silent | **done** | 3/3 each |
 | E7 controller | **done** | baseline/fault_ramp/load_osc 5/5 |
@@ -26,6 +28,36 @@ E7b result (medians, 5 runs per arm): p95 latency with one silent validator 10.6
 
 Median `TPSmax_cap` (tx/s): n=4 **3204**, n=5 **3021**, n=6 **2628**, n=8 **2710**, n=10 **2617**.  
 Raw \(L_r(10)\approx2617\) ≪ MMC case-(ii) threshold (~75k at \(d=2\)) → **60 validators not certifiable** under the MMC load model (expected outcome).
+
+## Correction of 21.12.2026: `e1_n10#3` is invalid, E1 at n = 10 has 4 of 5 valid runs
+
+An audit re-evaluated all 116 stored-valid records with `run/report.py` on the run artifacts.
+One counted run differed: `e1_n10#3` (run 49695094785). Its CI report job had stored it as
+invalid (`V1_mesh_rtt` false). Commit b6ce50b7 on `campaign-data` (16.12.2026 03:14 UTC) then
+marked it valid "after V1 re-eval (RTT tol 15 ms)". The data do not support that: the link
+between ranks 2 and 8 measured 139.1 / 147.8 ms (baseline 82.6 / 95.9 ms, so it could not be
+equalised to 80 ms), outside 80 +- 5, 10 and 15 ms; the other 108 peer measurements of the run
+are within 1.7 ms of 80. Commit 50939a58 restores the file stored by CI byte for byte (decision
+of the author, 21.12.2026). The second difference, `e1_n4#0`, is a rep-0 test run stored before
+the V6 rule was tightened; rep 0 is not counted anywhere.
+
+Consequences:
+- E1 at n = 10 has 4 valid runs (reps 1, 5, 6, 7); the stopping rule asks for 5. The orchestrator
+  dispatches `e1_n10#8` (already in the queue) when 13 job slots are free.
+- By the `need_valid` accounting the campaign stands at 108/109 until that run is stored valid.
+- Every number derived from the n = 10 sample is pending recomputation after the new run: the
+  n = 10 value and L_r in this file, and in the paper L_r, the bounds for 60 validators, the
+  n_cap table and the shortfall factor. With the run simply removed, L_r goes from 2346 to 2306
+  (-1.7 %) and two n_cap cells change (156 -> 153, 11 -> 10); the verdicts do not change
+  (60 validators not certified; largest certified size for the election peak 10).
+- `numbers.tex` has not been regenerated; it still contains the values with 5 runs.
+
+Pilots of protocol v1.2 (rep 0, not counted), state at 10:20 UTC:
+`e11_silent_k2_rt4#0` valid (inclusion p95 5.49 s, predicted 5.4 s); `e9_n10_k3#0` valid,
+capacity-limited, TPSmax_cap 2195 at lambda = 2200, the step at 2300 ended in a halt (28 % of the
+transactions of the window never included); `e9_n4_k1#0` and `e9_n10_k1#0` running (a first
+attempt of `e9_n4_k1#0` found only 4 eligible runners of 6 and formed no mesh). The v1.2 entries
+are not in the queue yet.
 
 ## Unified model (21.12.2026) and protocol v1.2 — planned, NOT queued
 

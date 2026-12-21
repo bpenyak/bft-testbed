@@ -106,8 +106,9 @@ def healthy_run(d):
 
 def run_dirs(raw, cfg):
     recs = json.load(open(os.path.join(raw, "results.json")))
+    # rep 0 = pilots and test runs: stored, never counted (EXPERIMENT_PROTOCOL.md)
     return [os.path.join(raw, cfg, str(r["run_id"])) for r in recs
-            if r.get("valid") and r["config"] == cfg and r.get("run_id")
+            if r.get("valid") and r.get("rep", 1) >= 1 and r["config"] == cfg and r.get("run_id")
             and os.path.isdir(os.path.join(raw, cfg, str(r["run_id"])))]
 
 
