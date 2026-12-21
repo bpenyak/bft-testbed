@@ -7,9 +7,17 @@ E9, run in the same blocks) unless the control differs from E1 (drift).
 psi = exp(mean ln TPS_k - mean ln TPS_0); 90 % interval from Welch's t on the logs.
 Hypotheses written down before the runs (EXPERIMENT_PROTOCOL.md 11.2):
   H1  psi = 1                       (CPU-bound; the block after a round change takes the backlog)
-  H2  psi = (n-k) P / C_n           (throughput follows the block rate)
-  H3  psi = 1 - k tau_r / C_n       (the pipeline idles during the round timeout)
-with C_n = (n-2k) P + k (P + tau_r) for isolated faults.
+  H2  psi = (n-k) P / C_n           (throughput follows the block rate; the protocol's former
+                                     H3, 1 - k tau_r / C_n, is the same number because
+                                     C_n = (n-k) P + k tau_r, so it is not a separate hypothesis)
+with C_n = (n-2k) P + k (P + tau_r) for isolated faults. The measured psi is reported with its
+position between the two, (psi - H2) / (1 - H2).
+How the search ended is reported per cell from the first step that failed the capacity rule:
+the share of the transactions sent in its window that were never included (after the drain).
+A share above HALT_SHARE is labelled `halt` (block production stopped), otherwise `saturation`.
+The label is descriptive, not a validity gate. Note: `committed_tps` of a step is
+tx / (last - first block timestamp in the window) (metrics/ledger_counter.py), so the
+committed ratio of a failing step does not show a stall at the end of its window.
 Output: data/processed/e9.json and \\resPsi* macros of numbers.tex.
 """
 import argparse
@@ -42,6 +50,27 @@ def caps(recs, cfg):
     return [r["summary"]["tpsmax_cap"] for r in recs
             if r["config"] == cfg and r.get("valid") and r.get("rep", 1) >= 1
             and (r.get("summary") or {}).get("tpsmax_cap")]
+
+
+HALT_SHARE = 0.05
+
+
+def first_fail(rec):
+    """The step that ended the capacity search of one run: lost share and label, or None."""
+    lam = (rec.get("summary") or {}).get("first_fail_cap_lambda")
+    steps = [s for s in rec.get("steps") or [] if s.get("lambda") == lam and not s.get("pass_cap")]
+    if lam is None or not steps:
+        return None
+    s = max(steps, key=lambda x: x["window"][1] - x["window"][0])      # the fine step if both
+    lost = s.get("not_included", 0) / s["sent"] if s.get("sent") else 0.0
+    return {"lambda": lam, "lost": lost, "halt": lost > HALT_SHARE, "blocks": s.get("blocks"),
+            "committed_ratio": s.get("committed_ratio"), "stationary": s.get("stationary")}
+
+
+def fails(recs, cfg):
+    out = [first_fail(r) for r in recs
+           if r["config"] == cfg and r.get("valid") and r.get("rep", 1) >= 1]
+    return [x for x in out if x]
 
 
 def ratio(a, b):
@@ -86,7 +115,8 @@ def main():
         cur = caps(recs, f"e9_n{n}_k{k}")
         r = ratio(cur, ref)
         h = hypotheses(n, k)
-        res["cells"][f"{n},{k}"] = {"tps": cur, "ref": ref, "ratio": r, "hyp": h}
+        fl = fails(recs, f"e9_n{n}_k{k}")
+        res["cells"][f"{n},{k}"] = {"tps": cur, "ref": ref, "ratio": r, "hyp": h, "first_fail": fl}
         key = f"resPsiN{WORD[n]}K{WORD[k]}"
         print(n, k, "runs", len(cur), [round(x) for x in cur], "ratio", r,
               {x: round(v, 2) for x, v in h.items()})
@@ -98,7 +128,10 @@ def main():
         m[key + "TPS"] = f"{math.exp(statistics.mean(math.log(x) for x in cur)):,.0f}".replace(
             ",", "\\,")
         m[key + "Phi"] = f"{h['H2']:.2f}"
-        m[key + "Idle"] = f"{h['H3']:.2f}"
+        m[key + "Pos"] = f"{(r['psi'] - h['H2']) / (1 - h['H2']):.2f}"
+        if fl:
+            m[key + "Halt"] = f"{sum(x['halt'] for x in fl)}/{len(fl)}"
+            m[key + "Lost"] = f"{100 * statistics.median(x['lost'] for x in fl):.0f}\\,\\%"
         # which hypotheses the interval excludes
         m[key + "Excl"] = ", ".join(x for x, v in h.items() if not r["lo"] <= v <= r["hi"]) or "none"
     json.dump(res, open(a.out, "w"), indent=1)
