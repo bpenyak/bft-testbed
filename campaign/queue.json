@@ -1330,6 +1330,21 @@
    "config": "e10_adjacent_static",
    "rep": 5,
    "requires": "e9_n10_k1"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 6,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 7,
+   "requires": "e1_n10"
+  },
+  {
+   "config": "e11_e1_n10_rt4",
+   "rep": 8,
+   "requires": "e1_n10"
   }
  ]
 }

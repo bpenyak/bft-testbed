@@ -387,6 +387,7 @@ def cmd_run(a):
         fails, frac, sign = 0, fz["start_frac"], 1
         max_steps = fz.get("max_steps", 20)
         k = 0
+        recovered_once = False
         while k < max_steps:
             lam = int(round(base * frac))
             if lam < c["start"] or lam > c["max"]:
@@ -397,6 +398,22 @@ def cmd_run(a):
             if exhausted():
                 break
             if k == 1 and not ev["pass_cap"]:
+                # Coarse often ends on a hard stall (e11_e1_n10_rt4#3/#4, 21.12.2026):
+                # one recover pass is not enough, then every downward fine step fails and
+                # measured TPSmax is empty → V5 false. Re-drain once before searching down.
+                if recover_s > 0 and not recovered_once:
+                    recovered_once = True
+                    extra = int(fz.get("recover_s_after_stall", max(recover_s, 120)))
+                    log(f"first fine step failed; extra recover lambda={recover_lam} for {extra} s")
+                    time.sleep(cool)
+                    _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
+                                                "recover2", load["processes"], cfg["seed"],
+                                                load.get("max_inflight", 4000))
+                    for p in paths:
+                        os.remove(p)
+                    time.sleep(load["transition_s"])
+                    k = 0
+                    continue
                 sign = -1
             if sign < 0:
                 if ev["pass_cap"]:
@@ -432,6 +449,20 @@ def cmd_run(a):
     coarse = [e for e in evaluated if e["phase"] == "coarse"]
     if coarse:
         summary["coarse"] = summarize(coarse, True)
+        # If fine never recovered a pass (stall after coarse overshoot), V5 would fail
+        # with tpsmax_cap=None despite a clear coarse capacity bracket. Fall back.
+        csum = summary["coarse"]
+        if (summary.get("tpsmax_cap") is None
+                and csum.get("limited_by_cap") == "capacity"
+                and csum.get("tpsmax_cap") is not None):
+            for k_ in ("tpsmax_cap", "tpsmax_cap_lambda", "first_fail_cap_lambda",
+                       "limited_by_cap", "tpsmax_l5", "tpsmax_l5_lambda",
+                       "first_fail_l5_lambda", "limited_by_l5"):
+                summary[k_] = csum.get(k_)
+            summary["tpsmax_source"] = "coarse_fallback"
+            summary["valid_for_fit"] = bool(summary["tpsmax_cap"]) and summary[
+                "limited_by_cap"] == "capacity" and summary.get("generator_ok", True)
+            log("fine TPSmax empty; using coarse capacity bracket for summary/V5")
     summary.update({"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": n,
                     "seed": cfg["seed"], "t0": t0, "t_end": time.time(),
                     "excluded_endpoints": excluded, "poller_errors": poller.errors})
