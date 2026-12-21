@@ -9,6 +9,7 @@ Fault ranks are the highest ranks; rank 0 stays healthy as the block observer.
 import json
 import os
 import random
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = os.path.join(ROOT, "configs", "runs")
@@ -157,6 +158,128 @@ def e7b():
     return list(out)
 
 
+def e9():
+    """E9 (protocol v1.2, 11.2): TPSmax with k silent validators, E1 procedure unchanged.
+
+    Faults from the run start (before the prewarm) to the end. k >= 2 is placed by position
+    in the proposer order ("spread": at least two healthy proposers between faulty ones).
+    Windows in time, not in proposer cycles: fine 240 s, coarse 60 s. The coarse search
+    tolerates the latency of round changes (p95_stop 60 s, stationarity slack 14 s = one
+    round-change interval + one period); the fine steps keep the E1 rule (slack = P).
+    e9_n10_k0: the same windows without faults (drift control against E1 of 15-16.12).
+    """
+    cells = {"e9_n10_k0": (10, 0), "e9_n10_k1": (10, 1), "e9_n10_k2": (10, 2),
+             "e9_n10_k3": (10, 3), "e9_n6_k1": (6, 1), "e9_n4_k1": (4, 1)}
+    names = []
+    for i, (name, (n, k)) in enumerate(cells.items()):
+        cfg = json.load(open(os.path.join(CFG, f"e1_n{n}.json")))
+        cfg["experiment"] = "E9" if k else "E9c"
+        cfg["purpose"] = (f"TPSmax with {k} silent validator(s) (capacity factor psi)" if k
+                          else "E9 control: E1 procedure with E9 windows, no faults")
+        cfg["seed"] = 20270900 + i
+        cfg["run_timeout_s"] = 10800
+        st = cfg["load"]["steps"]
+        st["fine"]["window_blocks"] = 120
+        st["coarse"]["window_blocks"] = 30
+        cfg["load"]["drain_max_s"] = 120
+        if k:
+            st["coarse"].update({"p95_stop_s": 60.0, "stationarity_slack_s": 14.0})
+            cfg["load"]["exclude_faulty_endpoints"] = True
+            cfg["faults"] = [{"type": "silent", "at_s": 0, "ranks": [n - 1]} if k == 1 else
+                             {"type": "silent", "at_s": 0, "pattern": "spread", "k": k}]
+        write(name, cfg)
+        names.append(name)
+    return names
+
+
+def e10():
+    """E10 (protocol v1.2, 11.3): the controller (tau = 0.09, actuation A1) against an
+    adversary that knows tau, T_min and w. E7 format: n = 10, 3 standby, 0.5 TPSmax."""
+    on = 240
+    def ph(*spec):
+        return [dict(name=nm, duration_s=d, **({"skip_s": 30} if nm != "baseline" else {}))
+                for nm, d in spec]
+    scen = {}
+    for per in (20, 60, 120):
+        scen[f"e10_flap{per}"] = (
+            ph(("baseline", on), ("fault", 720), ("recovery", 240)),
+            [{"type": "flapping", "period_s": per, "ranks": [9], "at_s": on, "duration_s": 720}],
+            "contract")
+    scen["e10_exhaust"] = (
+        ph(("baseline", on), ("k1", 180), ("k2", 180), ("k3", 180), ("k4", 360),
+           ("recovery", 180)),
+        [{"type": "silent", "ranks": [9 - j], "at_s": on + 180 * j,
+          "duration_s": 900 - 180 * j} for j in range(4)],
+        "contract")
+    adj = (ph(("baseline", on), ("fault", 600), ("recovery", 300)),
+           [{"type": "silent", "pattern": "adjacent", "k": 2, "at_s": on, "duration_s": 600}])
+    scen["e10_adjacent_static"] = adj + ("shadow",)
+    scen["e10_adjacent"] = adj + ("contract",)
+    names = []
+    for i, (name, (phases, faults, act)) in enumerate(scen.items()):
+        write(name, {
+            "experiment": "E10",
+            "purpose": "controller vs adaptive adversary (flapping, pool exhaustion, "
+                       "adjacent proposer positions)",
+            "n": 10, "standby": 3, "seed": 20271000 + i, "target_rtt_ms": 80,
+            "run_timeout_s": 3000, "besu": BESU, "load": load(10, phases), "pass_rule": RULE,
+            "adaptive": dict(ADAPTIVE, tau=0.09, actuation=act),
+            "faults": faults, "tail_s": 60})
+        names.append(name)
+    return names
+
+
+def e11():
+    """E11 (protocol v1.2, 11.4): another configuration C, request timeout 4 s instead of 10.
+    Predictions written down before the runs: inclusion p95 4.9 s (k = 1) and 5.4 s (k = 2,
+    spread) at n = 10. Fault cells in the E5 format; e11_e1_n10_rt4: what the short timeout
+    costs without faults (TPSmax, rounds > 0)."""
+    besu = dict(BESU, request_timeout_s=4)
+    phases = [{"name": "baseline", "duration_s": 150},
+              {"name": "fault", "duration_s": 720, "skip_s": 30},
+              {"name": "recovery", "duration_s": 210}]
+    names = []
+    for i, (name, fault) in enumerate({
+            "e11_silent_k1_rt4": {"type": "silent", "ranks": [9]},
+            "e11_silent_k2_rt4": {"type": "silent", "pattern": "spread", "k": 2}}.items()):
+        write(name, {
+            "experiment": "E11", "purpose": "latency model out of sample: request timeout 4 s",
+            "n": 10, "seed": 20271100 + i, "target_rtt_ms": 80, "run_timeout_s": 2700,
+            "besu": besu, "load": load(10, phases), "pass_rule": RULE,
+            "faults": [dict(fault, at_s=150, duration_s=720)], "tail_s": 30})
+        names.append(name)
+    cfg = json.load(open(os.path.join(CFG, "e1_n10.json")))
+    cfg.update({"experiment": "E11c", "seed": 20271110, "besu": dict(cfg["besu"], request_timeout_s=4),
+                "purpose": "TPSmax(10) with request timeout 4 s (cost of the short timeout)"})
+    write("e11_e1_n10_rt4", cfg)
+    return names + ["e11_e1_n10_rt4"]
+
+
+def queue_v12(q, have):
+    """Protocol v1.2 entries: E11 first, then E9, then E10 (chained by `requires`)."""
+    rng = random.Random(20270503)
+    new = []
+    plan = [(e11(), 5, 3, lambda c: "e1_n10"),
+            (e9(), 7, 5, lambda c: "e11_silent_k1_rt4" if "_n10_" in c else
+             "e1_n" + c.split("_")[1][1:]),
+            (e10(), 5, 3, lambda c: "e9_n10_k1")]
+    for names, starts, need, req in plan:
+        for rep in range(1, starts + 1):
+            block = [{"config": c, "rep": rep, "requires": req(c)} for c in names]
+            rng.shuffle(block)
+            new += [e for e in block if (e["config"], e["rep"]) not in have]
+        for c in names:
+            q["need_valid"][c] = need
+    q["need_valid"]["e9_n10_k0"] = 3
+    if "v1.2" not in q.get("comment", ""):
+        q["comment"] = (q.get("comment", "").rstrip() +
+                        " v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then "
+                        "E9 (TPSmax with k silent validators; 7 starts, 5 valid; control "
+                        "e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; "
+                        "5 starts, 3 valid).").strip()
+    return new
+
+
 def main():
     qpath = os.path.join(ROOT, "campaign", "queue.json")
     q = json.load(open(qpath))
@@ -183,6 +306,10 @@ def main():
         new += [e for e in block if (e["config"], e["rep"]) not in have]
     for c in names_b:
         q["need_valid"][c] = 5
+    if "--v12-queue" in sys.argv:             # configs are always written; queue only on request
+        new += queue_v12(q, have)
+    else:
+        e9(), e10(), e11()
     q["entries"] += new
     if "E7b" not in q.get("comment", ""):       # keep the notes added by hand in earlier phases
         q["comment"] = (q.get("comment", "").rstrip() +

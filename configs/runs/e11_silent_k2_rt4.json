@@ -1,0 +1,64 @@
+{
+ "experiment": "E11",
+ "purpose": "latency model out of sample: request timeout 4 s",
+ "n": 10,
+ "seed": 20271101,
+ "target_rtt_ms": 80,
+ "run_timeout_s": 2700,
+ "besu": {
+  "block_period_s": 2,
+  "request_timeout_s": 4,
+  "extra_flags": [
+   "--tx-pool-layer-max-capacity=400000000"
+  ]
+ },
+ "load": {
+  "senders": 6000,
+  "processes": 3,
+  "prewarm": {
+   "lambda": 300,
+   "duration_s": 60
+  },
+  "steps": {
+   "mode": "phased",
+   "lambda_frac": 0.5,
+   "lambda_from": "e1_n10",
+   "phases": [
+    {
+     "name": "baseline",
+     "duration_s": 150
+    },
+    {
+     "name": "fault",
+     "duration_s": 720,
+     "skip_s": 30
+    },
+    {
+     "name": "recovery",
+     "duration_s": 210
+    }
+   ]
+  },
+  "transition_s": 15,
+  "drain_max_s": 120,
+  "max_inflight": 9000,
+  "exclude_faulty_endpoints": true,
+  "generator_cpu_max": 0.5,
+  "generator_lag_max_s": 0.05
+ },
+ "pass_rule": {
+  "committed_ratio_min": 0.95,
+  "p95_latency_max_s": 5.0,
+  "reject_share_max": 0.01
+ },
+ "faults": [
+  {
+   "type": "silent",
+   "pattern": "spread",
+   "k": 2,
+   "at_s": 150,
+   "duration_s": 720
+  }
+ ],
+ "tail_s": 30
+}

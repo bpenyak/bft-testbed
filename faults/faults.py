@@ -198,14 +198,15 @@ def main():
     a = ap.parse_args()
     with open(a.config) as f:
         cfg = json.load(f)
-    mine = [dict(f, id=i) for i, f in enumerate(cfg.get("faults", []))
-            if a.rank in f.get("ranks", [])]
-    if not mine:
+    faults = [dict(f, id=i) for i, f in enumerate(cfg.get("faults", []))]
+    # Faults placed by pattern (position in the proposer order) get their ranks from the
+    # driver, which publishes them in the start file (run/driver.py, resolve_patterns).
+    by_pattern = any(f.get("pattern") for f in faults)
+    if not by_pattern and not any(a.rank in f.get("ranks", []) for f in faults):
         print("[faults] no faults for this rank", flush=True)
         return
     with open(a.mesh) as f:
         mesh = json.load(f)
-    ex = Executor(a, cfg, mesh)
     halt = threading.Event()
 
     def stop(*_):
@@ -218,7 +219,16 @@ def main():
     if halt.is_set():
         return
     with open(a.start_file) as f:
-        t0 = json.load(f)["t0"]
+        start = json.load(f)
+    t0 = start["t0"]
+    for f in faults:
+        if f.get("pattern"):
+            f["ranks"] = start.get("faults", {}).get(str(f["id"]), [])
+    mine = [f for f in faults if a.rank in f.get("ranks", [])]
+    if not mine:
+        print("[faults] no faults for this rank", flush=True)
+        return
+    ex = Executor(a, cfg, mesh)
     for f in mine:
         if f["type"] == "clock_skew":
             ex.record("configured", f, offset_s=f["offset_s"])

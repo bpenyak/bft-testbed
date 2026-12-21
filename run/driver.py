@@ -58,6 +58,46 @@ def faulty_ranks(cfg):
                    for r in f.get("ranks", [])})
 
 
+PATTERNS = {
+    # positions in the proposer order (validators sorted by address), before the offset
+    "spread": lambda n, k: [round(j * n / k) for j in range(k)],   # as far apart as possible
+    "adjacent": lambda n, k: list(range(k)),                        # one run of k
+    "fhf": lambda n, k: [2 * j for j in range(k)],                  # one healthy in between
+}
+
+
+def resolve_patterns(cfg, nodes):
+    """Faults placed by position in the proposer order instead of by rank (protocol v1.2).
+
+    {"pattern": "spread"|"adjacent"|"fhf", "k": K} gets "ranks" (and "positions"): the pattern
+    is shifted cyclically, starting from a seed-dependent offset, until it avoids the observer
+    and the ranks of the other faults. Returns True if the config changed.
+    """
+    n = cfg["n"]
+    addr = {x["rank"]: x["address"].lower() for x in nodes if x["rank"] < n}
+    order = sorted(addr, key=lambda r: addr[r])                  # position -> rank
+    observer = cfg.get("observer_rank", 0)
+    changed = False
+    for i, f in enumerate(cfg.get("faults", [])):
+        if not f.get("pattern"):
+            continue
+        base = PATTERNS[f["pattern"]](n, f["k"])
+        taken = {r for g in cfg["faults"] if g is not f for r in g.get("ranks", [])}
+        for off in range(n):
+            o = (cfg["seed"] + i + off) % n
+            ranks = [order[(p + o) % n] for p in base]
+            if observer not in ranks and not taken & set(ranks) and len(set(ranks)) == f["k"]:
+                break
+        else:
+            raise SystemExit(f"fault {i}: pattern {f['pattern']} cannot be placed")
+        f["ranks"] = sorted(ranks)
+        f["positions"] = sorted((p + o) % n for p in base)
+        log(f"fault {i}: pattern {f['pattern']} k={f['k']} -> positions {f['positions']}, "
+            f"ranks {f['ranks']}")
+        changed = True
+    return changed
+
+
 def cmd_senders(a):
     cfg = load_cfg(a.config)
     keys = loadgen.sender_keys(cfg["seed"], cfg["load"]["senders"])
@@ -140,6 +180,10 @@ def cmd_run(a):
     with open(os.path.join(share, "peers.json")) as f:
         peers = {int(k): v for k, v in json.load(f).items()}
     n, load, rule = cfg["n"], cfg["load"], cfg["pass_rule"]
+    if any(f.get("pattern") for f in cfg.get("faults", [])):
+        with open(os.path.join(share, "nodes.json")) as f:
+            resolve_patterns(cfg, json.load(f))
+        atomic_json(a.config, cfg)         # report.py and the analysis read the resolved ranks
     endpoints_all = [f"http://{peers[r]}:8545" for r in range(n)]
     excluded = faulty_ranks(cfg) if load.get("exclude_faulty_endpoints") else []
     targets = [r for r in range(n) if r not in excluded]
@@ -172,7 +216,11 @@ def cmd_run(a):
 
     def publish_start(t):
         # Fault schedules (faults.py on the validators) count from t0.
-        atomic_json(os.path.join(share, "run_start.json"), {"t0": t, "config": cfg.get("name")})
+        # "faults": ranks of the faults placed by pattern (faults.py cannot resolve them)
+        atomic_json(os.path.join(share, "run_start.json"), {
+            "t0": t, "config": cfg.get("name"),
+            "faults": {str(i): f["ranks"] for i, f in enumerate(cfg.get("faults", []))
+                       if f.get("pattern")}})
         log(f"run start t0={t:.3f}")
 
     t0 = time.time() + 5
@@ -200,7 +248,9 @@ def cmd_run(a):
         for p in paths:
             os.remove(p)
         time.sleep(load["transition_s"])
-    def step(j, lam, phase, warmup_s, window_blocks):
+    def step(j, lam, phase, warmup_s, window_blocks, slack=None):
+        # slack: stationarity slack of this step (E9 coarse windows hold few proposer
+        # cycles, so a round-change gap in one half must not read as a growing queue)
         head_before = poller.head()
         window_s = window_blocks * period
         log(f"step {j} ({phase}): lambda={lam}")
@@ -214,7 +264,8 @@ def cmd_run(a):
             blocks = list(poller.blocks.values())
         write_submissions(rows, poller, lam, j, sub_writer)
         ev = evaluate_step(lam, window, blocks, rows,
-                           dict(rule, stationarity_slack_s=rule.get("stationarity_slack_s", period)))
+                           dict(rule, stationarity_slack_s=slack if slack is not None
+                                else rule.get("stationarity_slack_s", period)))
         ev["drain_s"] = drained
         lags = sorted(r["t_send"] - r["t_sched"] for r in rows if not r["gen_drop"])
         ev["step"], ev["phase"] = j, phase
@@ -297,7 +348,8 @@ def cmd_run(a):
         p95_stop = c.get("p95_stop_s", 15.0)
         last_ok, lam = None, c["start"]
         while lam <= c["max"]:
-            ev = step(j, lam, "coarse", c["warmup_s"], c["window_blocks"])
+            ev = step(j, lam, "coarse", c["warmup_s"], c["window_blocks"],
+                      c.get("stationarity_slack_s"))
             j += 1
             if exhausted():
                 break

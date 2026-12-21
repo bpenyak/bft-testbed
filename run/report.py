@@ -104,7 +104,16 @@ def main(src, dst):
     # Phased / fixed-load runs (E4–E7) carry a "faults" key — including [] for
     # E7 baseline / load_osc. Empty list is falsy, so test key presence, not truthiness;
     # otherwise V5 (TPSmax capacity) wrongly rejects those runs as not_reached.
-    if "faults" in cfg:
+    if cfg.get("experiment") == "E9":
+        # TPSmax search with k silent validators (protocol v1.2): V5 as in E1; V6 asks for
+        # every non-faulty validator in every measured window; V8 for the faults.
+        bad = {r for f in cfg.get("faults", []) for r in f.get("ranks", [])}
+        good = cfg.get("n", 0) - len(bad)
+        gates["V6_all_validators_propose"] = bool(coverage) and all(c == good for c in coverage)
+        applied = {(e["rank"], e["id"]) for e in faults if e["event"] in ("apply", "configured")}
+        expected = {(r, i) for i, f in enumerate(cfg.get("faults", [])) for r in f.get("ranks", [])}
+        gates["V8_faults_applied"] = bool(expected) and expected <= applied
+    elif "faults" in cfg:
         gates.pop("V5_limited_by_capacity")       # fixed load, not TPSmax search
         gates.pop("V6_all_validators_propose")
         # E4/E7 fault_ramp name the first phase "baseline"; E7 baseline/load_osc use
@@ -113,8 +122,10 @@ def main(src, dst):
         v3_steps = base if base else steps
         gates["V3_generator"] = bool(v3_steps) and all(s.get("generator_ok") for s in v3_steps)
         applied = {(e["rank"], e["id"]) for e in faults if e["event"] in ("apply", "configured")}
-        expected = {(r, i) for i, f in enumerate(cfg["faults"]) for r in f["ranks"]}
-        gates["V8_faults_applied"] = expected <= applied
+        expected = {(r, i) for i, f in enumerate(cfg["faults"]) for r in f.get("ranks", [])}
+        # a fault placed by pattern must have been resolved to ranks by the driver
+        resolved = all(f.get("ranks") for f in cfg["faults"] if f.get("pattern"))
+        gates["V8_faults_applied"] = resolved and expected <= applied
     report = {"name": cfg.get("name"), "experiment": cfg.get("experiment"), "n": cfg.get("n"),
               "summary": summary, "gates": gates, "valid": all(gates.values()),
               "nodes": {r: {"role": v["role"], "cpu_model": v["cpu_model"],
