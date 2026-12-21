@@ -13,9 +13,16 @@ Hypotheses written down before the runs (EXPERIMENT_PROTOCOL.md 11.2):
 with C_n = (n-2k) P + k (P + tau_r) for isolated faults. The measured psi is reported with its
 position between the two, (psi - H2) / (1 - H2).
 How the search ended is reported per cell from the first step that failed the capacity rule:
-the share of the transactions sent in its window that were never included (after the drain).
-A share above HALT_SHARE is labelled `halt` (block production stopped), otherwise `saturation`.
-The label is descriptive, not a validity gate. Note: `committed_tps` of a step is
+  lost       share of the transactions sent in its window that were never included (after the
+             drain); reported as a number, no threshold;
+  stalled    the p95 latency of the second half of the window is not finite, i.e. more than 5 %
+             of the transactions sent in that half were never included (block production
+             stopped or fell far behind: seen in the pilots at k = 1 and k = 3);
+  by_margin  the step kept the committed ratio and every transaction was included in time for a
+             finite p95, and it failed only because the p95 of the second half exceeded that of
+             the first by more than the stationarity slack. Half-window p95 differs by up to
+             4 s between halves of passing steps in the pilots, so such a fail can be noise.
+These are descriptive, not validity gates. Note: `committed_tps` of a step is
 tx / (last - first block timestamp in the window) (metrics/ledger_counter.py), so the
 committed ratio of a failing step does not show a stall at the end of its window.
 Output: data/processed/e9.json and \\resPsi* macros of numbers.tex.
@@ -52,19 +59,25 @@ def caps(recs, cfg):
             and (r.get("summary") or {}).get("tpsmax_cap")]
 
 
-HALT_SHARE = 0.05
+def finite(x):
+    return isinstance(x, (int, float)) and math.isfinite(x)
 
 
 def first_fail(rec):
-    """The step that ended the capacity search of one run: lost share and label, or None."""
+    """The step that ended the capacity search of one run (see the module docstring), or None."""
     lam = (rec.get("summary") or {}).get("first_fail_cap_lambda")
     steps = [s for s in rec.get("steps") or [] if s.get("lambda") == lam and not s.get("pass_cap")]
     if lam is None or not steps:
         return None
     s = max(steps, key=lambda x: x["window"][1] - x["window"][0])      # the fine step if both
     lost = s.get("not_included", 0) / s["sent"] if s.get("sent") else 0.0
-    return {"lambda": lam, "lost": lost, "halt": lost > HALT_SHARE, "blocks": s.get("blocks"),
-            "committed_ratio": s.get("committed_ratio"), "stationary": s.get("stationary")}
+    a, b = s.get("latency_p95_first_half_s"), s.get("latency_p95_second_half_s")
+    stalled = not finite(b)
+    by_margin = (not stalled and bool(s.get("committed_ok")) and not s.get("stationary")
+                 and s.get("fail_reason_cap") == "capacity")
+    return {"lambda": lam, "lost": lost, "stalled": stalled, "by_margin": by_margin,
+            "p95_second_minus_first_s": (b - a) if finite(a) and finite(b) else None,
+            "blocks": s.get("blocks"), "committed_ratio": s.get("committed_ratio")}
 
 
 def fails(recs, cfg):
@@ -130,7 +143,8 @@ def main():
         m[key + "Phi"] = f"{h['H2']:.2f}"
         m[key + "Pos"] = f"{(r['psi'] - h['H2']) / (1 - h['H2']):.2f}"
         if fl:
-            m[key + "Halt"] = f"{sum(x['halt'] for x in fl)}/{len(fl)}"
+            m[key + "Stalled"] = f"{sum(x['stalled'] for x in fl)}/{len(fl)}"
+            m[key + "Margin"] = f"{sum(x['by_margin'] for x in fl)}/{len(fl)}"
             m[key + "Lost"] = f"{100 * statistics.median(x['lost'] for x in fl):.0f}\\,\\%"
         # which hypotheses the interval excludes
         m[key + "Excl"] = ", ".join(x for x, v in h.items() if not r["lo"] <= v <= r["hi"]) or "none"
