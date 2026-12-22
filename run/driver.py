@@ -400,11 +400,12 @@ def cmd_run(a):
             if exhausted():
                 break
             p95 = ev.get("latency_p95_s")
+            # not_included > 0 alone is a normal capacity miss (pilots); stall = chain
+            # stopped producing a finite inclusion latency or a committed ratio.
             stalled = (not ev["pass_cap"] and (
                 ev.get("committed_ratio") is None
                 or p95 is None
-                or (isinstance(p95, float) and not math.isfinite(p95))
-                or (ev.get("not_included") or 0) > 0))
+                or (isinstance(p95, float) and not math.isfinite(p95))))
             # Hard stall (e9_n10_k2#1, 22.12.2026): after a coarse climb that still
             # "passed", fine steps stop including txs. Walking lambda down on a dead
             # chain yields no fine pass and V5 false. Re-drain and retry the same step.
