@@ -37,13 +37,15 @@
     "window_blocks": 120,
     "warmup_s": 30,
     "cooldown_s": 90,
-    "recover_s": 60,
+    "recover_s": 180,
     "recover_lambda": 500,
-    "extend_steps": 5
+    "extend_steps": 5,
+    "recover_s_after_stall": 300,
+    "stall_recovers": 2
    }
   },
   "transition_s": 15,
-  "drain_max_s": 120,
+  "drain_max_s": 180,
   "stop_after_fail": 1,
   "max_inflight": 9000,
   "generator_cpu_max": 0.5,

@@ -181,7 +181,12 @@ def e9():
         st = cfg["load"]["steps"]
         st["fine"]["window_blocks"] = 120
         st["coarse"]["window_blocks"] = 30
-        cfg["load"]["drain_max_s"] = 120
+        cfg["load"]["drain_max_s"] = 180
+        # e9_n10_k2#1 (22.12.2026): coarse climbed to p95_stop while still "passing",
+        # then fine never included txs again. Longer drain before / after a stall.
+        st["fine"]["recover_s"] = 180
+        st["fine"]["recover_s_after_stall"] = 300
+        st["fine"]["stall_recovers"] = 2
         if k:
             st["coarse"].update({"p95_stop_s": 60.0, "stationarity_slack_s": 14.0})
             cfg["load"]["exclude_faulty_endpoints"] = True
