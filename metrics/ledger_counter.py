@@ -141,7 +141,11 @@ def evaluate_step(lam, window, blocks, submissions, rule):
     accepted = [s for s in sent if s["ok"]]
     p95_first = percentile([x for s, x in zip(accepted, lat) if s["t_send"] <= mid], 0.95)
     p95_second = percentile([x for s, x in zip(accepted, lat) if s["t_send"] > mid], 0.95)
+    # Infinite half-window p95 means that half never included its transactions.
+    # Inf <= Inf + slack is true in IEEE arithmetic, so a stopped queue would
+    # otherwise look stationary (e9_n10_k3#4 fine retry at lambda 2375).
     ok_stationary = (p95_first is not None and p95_second is not None
+                     and math.isfinite(p95_first) and math.isfinite(p95_second)
                      and p95_second <= p95_first + rule["stationarity_slack_s"])
     # Above capacity the open-loop backlog grows, so latency fails together with the
     # committed / stationarity criteria; the cause is then `capacity`.
