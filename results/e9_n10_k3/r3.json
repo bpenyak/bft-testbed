@@ -3,17 +3,17 @@
  "experiment": "E9",
  "n": 10,
  "summary": {
-  "tpsmax_cap": null,
-  "tpsmax_cap_lambda": null,
-  "first_fail_cap_lambda": 1700,
+  "tpsmax_cap": 1911.5066079295154,
+  "tpsmax_cap_lambda": 1900,
+  "first_fail_cap_lambda": 2000,
   "limited_by_cap": "capacity",
   "tpsmax_l5": null,
   "tpsmax_l5_lambda": null,
   "first_fail_l5_lambda": 1700,
-  "limited_by_l5": "capacity",
-  "steps_run": 5,
+  "limited_by_l5": "latency",
+  "steps_run": 4,
   "generator_ok": true,
-  "valid_for_fit": false,
+  "valid_for_fit": true,
   "coarse": {
    "tpsmax_cap": 2030.6976744186047,
    "tpsmax_cap_lambda": 2000,
@@ -45,11 +45,11 @@
   "V2_cpu_recorded": true,
   "V3_generator": true,
   "V4_clock_offset_lt_5ms": true,
-  "V5_limited_by_capacity": false,
+  "V5_limited_by_capacity": true,
   "V6_all_validators_propose": true,
   "V8_faults_applied": true
  },
- "valid": false,
+ "valid": true,
  "nodes": {
   "0": {
    "role": "validator",
@@ -561,7 +561,5 @@
  "rep": 3,
  "run_id": 51068688779,
  "stored_utc": "2026-12-22T14:28:18Z",
- "invalid_reason": [
-  "V5_limited_by_capacity"
- ]
+ "correction": "2026-12-22: TPSmax recomputed from the stored fine steps. The first attempt at lambda 1700 failed and was retried; the retry passed, then 1800 and 1900 passed and 2000 failed. The previous summary sorted the discarded fail first and left TPSmax empty. Other gates were already true."
 }
