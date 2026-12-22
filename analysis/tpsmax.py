@@ -26,8 +26,26 @@ def _last_pass(steps, key, reason_key):
     return last, first_fail, limited
 
 
+def _last_attempt(steps):
+    """Keep the last evaluation of each lambda.
+
+    The fine search retries the same lambda after a recover (first-step fail or
+    stall). The earlier attempt is not a capacity verdict: e9_n10_k3#3 failed
+    lambda 1700, passed the retry, then passed 1800 and 1900 and failed 2000.
+    Sorting by lambda alone put the discarded fail first and left TPSmax empty.
+    """
+    last = {}
+    order = []
+    for s in steps:
+        lam = s["lambda"]
+        if lam not in last:
+            order.append(lam)
+        last[lam] = s
+    return [last[lam] for lam in order]
+
+
 def summarize(steps, generator_ok=True):
-    steps = sorted(steps, key=lambda s: s["lambda"])
+    steps = sorted(_last_attempt(steps), key=lambda s: s["lambda"])
     cap, cap_fail, lim_cap = _last_pass(steps, "pass_cap", "fail_reason_cap")
     l5, l5_fail, lim_l5 = _last_pass(steps, "pass_l5", "fail_reason_l5")
     return {
