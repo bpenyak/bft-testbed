@@ -424,13 +424,14 @@ def cmd_run(a):
             p95 = ev.get("latency_p95_s")
             # not_included > 0 alone is a normal capacity miss (pilots); stall = chain
             # stopped producing a finite inclusion latency or a committed ratio.
+            # Under k silent validators a healthy 240 s window can hold ~20 blocks
+            # (e9_n10_k3#1), well below window_blocks=120. A stalled chain held 3-9.
             blocks = ev.get("blocks") or 0
-            expect = fz.get("window_blocks", 100)
             stalled = (not ev["pass_cap"] and (
                 ev.get("committed_ratio") is None
                 or p95 is None
                 or (isinstance(p95, float) and not math.isfinite(p95))
-                or blocks < max(3, expect // 4)))
+                or blocks < 10))
             # Hard stall (e9_n10_k2#1, 22.12.2026): after a coarse climb that still
             # "passed", fine steps stop including txs. Walking lambda down on a dead
             # chain yields no fine pass and V5 false. Re-drain and retry the same step.
