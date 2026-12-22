@@ -373,7 +373,28 @@ def cmd_run(a):
         # backlog left from the coarse overshoot.
         recover_lam = int(fz.get("recover_lambda", min(500, max(100, base // 5))))
         recover_s = int(fz.get("recover_s", 60))
+
+        def wait_chain(tag, min_blocks=8, timeout_s=180):
+            # e9_n10_k0#1 (22.12.2026): after coarse lambda=2500 the fine windows held
+            # 3-9 blocks in 240 s. Reloading a stalled chain does not restore it; wait
+            # until blocks resume, with no offered load.
+            h0 = poller.head()
+            deadline = time.time() + timeout_s
+            while time.time() < deadline:
+                got = poller.head() - h0
+                if got >= min_blocks:
+                    log(f"{tag}: chain resumed (+{got} blocks)")
+                    return True
+                time.sleep(period)
+            log(f"{tag}: chain still slow (+{poller.head() - h0} blocks in {timeout_s} s)")
+            return False
+
         if recover_s > 0:
+            idle = int(fz.get("idle_before_recover_s", 60))
+            if idle > 0:
+                log(f"idle before recover: {idle} s with no load")
+                time.sleep(idle)
+            wait_chain("before recover")
             log(f"recover before fine: lambda={recover_lam} for {recover_s} s")
             _, paths = loadgen.run_step(recover_lam, recover_s, senders, endpoints, tmp,
                                         "recover", load["processes"], cfg["seed"],
@@ -381,6 +402,7 @@ def cmd_run(a):
             for p in paths:
                 os.remove(p)
             time.sleep(load["transition_s"])
+            wait_chain("after recover")
         # Upwards from start_frac * L until the first failure; if the first fine step
         # already fails, downwards until the first pass. Do not stop merely because
         # max_steps is hit while still passing — keep going until a capacity fail or
@@ -402,10 +424,13 @@ def cmd_run(a):
             p95 = ev.get("latency_p95_s")
             # not_included > 0 alone is a normal capacity miss (pilots); stall = chain
             # stopped producing a finite inclusion latency or a committed ratio.
+            blocks = ev.get("blocks") or 0
+            expect = fz.get("window_blocks", 100)
             stalled = (not ev["pass_cap"] and (
                 ev.get("committed_ratio") is None
                 or p95 is None
-                or (isinstance(p95, float) and not math.isfinite(p95))))
+                or (isinstance(p95, float) and not math.isfinite(p95))
+                or blocks < max(3, expect // 4)))
             # Hard stall (e9_n10_k2#1, 22.12.2026): after a coarse climb that still
             # "passed", fine steps stop including txs. Walking lambda down on a dead
             # chain yields no fine pass and V5 false. Re-drain and retry the same step.
@@ -415,6 +440,7 @@ def cmd_run(a):
                 log(f"fine stall at lambda={lam}; recover {stall_recovers}/"
                     f"{max_stall_recovers} at lambda={recover_lam} for {extra} s")
                 time.sleep(cool)
+                wait_chain(f"stall recover {stall_recovers}")
                 _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
                                             f"recover_stall{stall_recovers}",
                                             load["processes"], cfg["seed"],
@@ -422,6 +448,7 @@ def cmd_run(a):
                 for p in paths:
                     os.remove(p)
                 time.sleep(load["transition_s"])
+                wait_chain(f"after stall recover {stall_recovers}")
                 k -= 1
                 continue
             if stalled and stall_recovers >= max_stall_recovers:
@@ -434,12 +461,14 @@ def cmd_run(a):
                 extra = int(fz.get("recover_s_after_stall", max(recover_s, 180)))
                 log(f"first fine step failed; recover at lambda={recover_lam} for {extra} s")
                 time.sleep(cool)
+                wait_chain("first fine fail")
                 _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
                                             "recover_first", load["processes"], cfg["seed"],
                                             load.get("max_inflight", 4000))
                 for p in paths:
                     os.remove(p)
                 time.sleep(load["transition_s"])
+                wait_chain("after first fine recover")
                 k -= 1
                 continue
             if k == 1 and not ev["pass_cap"]:

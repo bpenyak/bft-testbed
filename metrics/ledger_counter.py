@@ -94,6 +94,9 @@ def percentile(values, q):
     lo, hi = math.floor(k), math.ceil(k)
     if lo == hi:
         return s[lo]
+    # inf - inf is NaN; a p95 that sits on never-included txs is infinite, not missing.
+    if not math.isfinite(s[lo]) or not math.isfinite(s[hi]):
+        return math.inf
     return s[lo] + (s[hi] - s[lo]) * (k - lo)
 
 
