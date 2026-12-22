@@ -1,6 +1,6 @@
 {
  "paused": false,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan). v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; 5 starts, 3 valid). Not queued: e9_n4_k1, e9_n6_k1 (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD).",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan). v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; 5 starts, 3 valid). Not queued: e9_n4_k1, e9_n6_k1 (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD). e9_n10_k1 reps 8-12 added 22.12.2026: E10 waits for 5 valid k1, and reps 1-7 can be exhausted by invalids (k1#2 invalid) before that count; oversampling still stops at 5 valid.",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -1179,6 +1179,31 @@
   {
    "config": "e9_n10_k0",
    "rep": 7,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 8,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 9,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 10,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 11,
+   "requires": "e11_silent_k1_rt4"
+  },
+  {
+   "config": "e9_n10_k1",
+   "rep": 12,
    "requires": "e11_silent_k1_rt4"
   },
   {
