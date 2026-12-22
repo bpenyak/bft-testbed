@@ -427,6 +427,21 @@ def cmd_run(a):
             if stalled and stall_recovers >= max_stall_recovers:
                 log(f"fine still stalled at lambda={lam} after {stall_recovers} recovers; stop")
                 break
+            if k == 1 and not ev["pass_cap"] and stall_recovers == 0 and recover_s > 0:
+                # First fine step failed without a hard stall: still drain once before
+                # searching down (coarse overshoot can leave a dirty pool).
+                stall_recovers = 1
+                extra = int(fz.get("recover_s_after_stall", max(recover_s, 180)))
+                log(f"first fine step failed; recover at lambda={recover_lam} for {extra} s")
+                time.sleep(cool)
+                _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
+                                            "recover_first", load["processes"], cfg["seed"],
+                                            load.get("max_inflight", 4000))
+                for p in paths:
+                    os.remove(p)
+                time.sleep(load["transition_s"])
+                k -= 1
+                continue
             if k == 1 and not ev["pass_cap"]:
                 sign = -1
             if sign < 0:
