@@ -453,6 +453,22 @@ def cmd_run(a):
                 k -= 1
                 continue
             if stalled and stall_recovers >= max_stall_recovers:
+                # e9_n10_k1#6 (23.12.2026): fine started at 2550, three attempts kept
+                # committed ratio near 1 but p95 stayed infinite, and the search stopped
+                # with no fine pass. The same abort left k1#5 with no TPSmax after the
+                # chain produced 0 blocks at 1700. If nothing fine has passed yet, the
+                # failed lambda is above the capacity this run can still measure: search
+                # down. Stop only when a fine pass already exists, so a later stall
+                # cannot erase it.
+                fine_passed = any(e.get("pass_cap") for e in evaluated if e.get("phase") == "fine")
+                if not fine_passed and sign > 0:
+                    log(f"fine still stalled at lambda={lam} after {stall_recovers} recovers; search down")
+                    sign = -1
+                    stall_recovers = 0
+                    frac += sign * fz["step_frac"]
+                    if frac <= 0:
+                        break
+                    continue
                 log(f"fine still stalled at lambda={lam} after {stall_recovers} recovers; stop")
                 break
             if k == 1 and not ev["pass_cap"] and stall_recovers == 0 and recover_s > 0:
