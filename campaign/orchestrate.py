@@ -94,6 +94,12 @@ def main(dry=False):
     entries = q["entries"]
     configs = sorted({e["config"] for e in entries})
     all_runs = runs()
+    # Live job count falls as spares finish, while the measured run is still going.
+    # On 25.12.2026 that freed slots and started e9_n4_k1#6 and #7 beside #5.
+    # One measured run at a time until the open cells are closed.
+    if any(r["status"] in ACTIVE for r in all_runs):
+        print("a run.yml run is still active; not dispatching another")
+        return
     titles = {}
     for r in all_runs:
         titles.setdefault(r["display_title"], []).append(r)
