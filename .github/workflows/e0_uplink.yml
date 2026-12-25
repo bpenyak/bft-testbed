@@ -1,0 +1,69 @@
+# E0 uplink: aggregate egress of one runner-class node, before and after the
+# campaign RTT equalisation. One TCP flow is recorded beside the aggregate.
+name: e0-uplink
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_rtt_ms:
+        description: "Equalised RTT, ms"
+        default: "80"
+
+permissions:
+  contents: write
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [0, 1, 2, 3, 4, 5]
+    env:
+      JOB_IDX: ${{ matrix.job }}
+      JOBS: ${{ strategy.job-total }}
+      NEED: "4"
+      TARGET_RTT_MS: ${{ inputs.target_rtt_ms }}
+      RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+      SIGNAL_BRANCH: mesh-signal-${{ github.run_id }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+      - name: Uplink
+        run: bash infra/e0/uplink_node.sh
+      - name: Upload job artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uplink-job-${{ matrix.job }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 90
+
+  report:
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: uplink-job-*
+          path: jobs
+      - name: Summarise
+        run: |
+          python3 infra/e0/make_report.py uplink jobs report
+          cat report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete signalling branch
+        if: always()
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/mesh-signal-${{ github.run_id }}" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uplink-report
+          path: report/
+          retention-days: 90

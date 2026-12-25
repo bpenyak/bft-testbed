@@ -3,7 +3,8 @@
 
 Rule (3) of the Uzhhorod paper with its parameters unchanged:
     PROTECT   if B(t) > tau                                    (override, immediate)
-    NORMAL    if mode == PROTECT and t - t_last >= T_min and conf > conf_min
+    NORMAL    if mode == PROTECT and t - t_last >= max(T_min, restore_holdoff_s)
+              and conf > conf_min
     otherwise the previous mode.
 B(t) = mean X_i over the current validator set (analysis/detector.py: own missed
 proposer slots over the last w epochs of dt s, X_i = 1[miss share >= theta]);
@@ -46,6 +47,7 @@ class Controller(threading.Thread):
         super().__init__(daemon=True)
         a = cfg["adaptive"]
         self.tau, self.t_min = a.get("tau", 0.14), a.get("t_min_s", 20)
+        self.holdoff = a.get("restore_holdoff_s", 0)
         self.conf_min, self.w = a.get("conf_min", 0.70), a.get("w", 6)
         self.dt, self.theta = a.get("dt_s", 10), a.get("theta", 0.5)
         self.shadow = a.get("actuation", "contract") == "shadow"
@@ -149,7 +151,7 @@ class Controller(threading.Thread):
             new = "DEGRADE"
         elif B > self.tau:
             new = "PROTECT"
-        elif self.mode != "NORMAL" and (self.t_last is None or now - self.t_last >= self.t_min) \
+        elif self.mode != "NORMAL" and (self.t_last is None or now - self.t_last >= max(self.t_min, self.holdoff)) \
                 and conf > self.conf_min:
             new = "NORMAL"
         else:
@@ -180,6 +182,7 @@ class Controller(threading.Thread):
 
     def run(self):
         self.log(event="start", mode=self.mode, tau=self.tau, t_min=self.t_min,
+                 restore_holdoff_s=self.holdoff,
                  conf_min=self.conf_min, w=self.w, dt=self.dt, theta=self.theta,
                  shadow=self.shadow, original=self.original)
         nxt = time.time() + self.dt
