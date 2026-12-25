@@ -10,6 +10,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Handler(BaseHTTPRequestHandler):
+    # HTTP/1.0 closes the TCP connection after every reply. At the campaign RTT
+    # that doubles the round trips and the generator CPU, so the sink keeps the
+    # connection open the way Besu does.
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, fmt, *args):
         return
 
