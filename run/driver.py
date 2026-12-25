@@ -245,7 +245,8 @@ def cmd_run(a):
         log(f"prewarm: lambda={pw['lambda']} for {pw['duration_s']} s")
         _, paths = loadgen.run_step(pw["lambda"], pw["duration_s"], senders, endpoints, tmp,
                                     "prewarm", load["processes"], cfg["seed"],
-                                    load.get("max_inflight", 4000))
+                                    load.get("max_inflight", 4000),
+                                    limit_per_host=load.get("limit_per_host", 64))
         for p in paths:
             os.remove(p)
         time.sleep(load["transition_s"])
@@ -257,7 +258,8 @@ def cmd_run(a):
         log(f"step {j} ({phase}): lambda={lam}")
         t_step, paths = loadgen.run_step(lam, warmup_s + window_s, senders, endpoints,
                                          tmp, f"s{j}", load["processes"], cfg["seed"],
-                                         load.get("max_inflight", 4000))
+                                         load.get("max_inflight", 4000),
+                                         limit_per_host=load.get("limit_per_host", 64))
         window = (t_step + warmup_s, t_step + warmup_s + window_s)
         rows = loadgen.read_submissions(paths)
         drained = drain(poller, rows, window, load["transition_s"], load.get("drain_max_s", 60))
@@ -309,7 +311,8 @@ def cmd_run(a):
         t0, paths = loadgen.run_step(lam, total, senders, endpoints, tmp, "ph",
                                      load["processes"], cfg["seed"],
                                      load.get("max_inflight", 4000), on_start=publish_start,
-                                     profile=profile if any(f != 1.0 for _, f in profile) else None)
+                                     profile=profile if any(f != 1.0 for _, f in profile) else None,
+                                     limit_per_host=load.get("limit_per_host", 64))
         rows = loadgen.read_submissions(paths)
         drain(poller, rows, (t0 + total - phases[-1]["duration_s"], t0 + total),
               load["transition_s"], load.get("drain_max_s", 60))
@@ -398,7 +401,8 @@ def cmd_run(a):
             log(f"recover before fine: lambda={recover_lam} for {recover_s} s")
             _, paths = loadgen.run_step(recover_lam, recover_s, senders, endpoints, tmp,
                                         "recover", load["processes"], cfg["seed"],
-                                        load.get("max_inflight", 4000))
+                                        load.get("max_inflight", 4000),
+                                        limit_per_host=load.get("limit_per_host", 64))
             for p in paths:
                 os.remove(p)
             time.sleep(load["transition_s"])
@@ -445,7 +449,8 @@ def cmd_run(a):
                 _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
                                             f"recover_stall{stall_recovers}",
                                             load["processes"], cfg["seed"],
-                                            load.get("max_inflight", 4000))
+                                            load.get("max_inflight", 4000),
+                                            limit_per_host=load.get("limit_per_host", 64))
                 for p in paths:
                     os.remove(p)
                 time.sleep(load["transition_s"])
@@ -481,7 +486,8 @@ def cmd_run(a):
                 wait_chain("first fine fail")
                 _, paths = loadgen.run_step(recover_lam, extra, senders, endpoints, tmp,
                                             "recover_first", load["processes"], cfg["seed"],
-                                            load.get("max_inflight", 4000))
+                                            load.get("max_inflight", 4000),
+                                            limit_per_host=load.get("limit_per_host", 64))
                 for p in paths:
                     os.remove(p)
                 time.sleep(load["transition_s"])

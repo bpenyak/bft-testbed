@@ -71,11 +71,11 @@ def _factor(profile, dt):
 
 
 async def _send_stream(rate, t_start, t_end, senders, queue, endpoints, rng, max_inflight,
-                       profile=None):
+                       profile=None, limit_per_host=64):
     import aiohttp
     records, inflight = [], 0
     timeout = aiohttp.ClientTimeout(total=10)
-    connector = aiohttp.TCPConnector(limit=0, limit_per_host=64, keepalive_timeout=60)
+    connector = aiohttp.TCPConnector(limit=0, limit_per_host=limit_per_host, keepalive_timeout=60)
 
     async def send(session, i, nonce, raw, h, t_sched):
         nonlocal inflight
@@ -143,7 +143,7 @@ def _write_csv(path, records):
 
 
 def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_inflight, conn,
-                  profile=None):
+                  profile=None, limit_per_host=64):
     try:
         if profile:
             mean_f = sum(_factor(profile, t + 0.5) for t in range(int(duration))) / max(1, int(duration))
@@ -154,7 +154,7 @@ def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_infli
         t_start = conn.recv()
         rng = random.Random(f"{seed}/{wid}/{t_start}")
         records = asyncio.run(_send_stream(rate, t_start, t_start + duration, senders, queue,
-                                           endpoints, rng, max_inflight, profile))
+                                           endpoints, rng, max_inflight, profile, limit_per_host))
         _write_csv(path, records)
         conn.send(("ok", [{"nonce": s.get("sent_nonce", s["nonce"] - 1) + 1,
                            "retired": s["retired"]} for s in senders]))
@@ -165,7 +165,7 @@ def _worker_entry(wid, rate, duration, senders, endpoints, path, seed, max_infli
 
 
 def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
-             max_inflight=4000, lead_s=2.0, on_start=None, profile=None):
+             max_inflight=4000, lead_s=2.0, on_start=None, profile=None, limit_per_host=64):
     """Send Poisson(lam) for `duration` s; returns (t_start, worker CSV paths).
 
     `senders`: list of dicts {key, endpoint, nonce, retired}, updated in place.
@@ -181,7 +181,7 @@ def run_step(lam, duration, senders, endpoints, out_dir, tag, processes, seed,
         p = mp.Process(target=_worker_entry, args=(w, lam / processes, duration, parts[w],
                                                    endpoints, path, seed,
                                                    max(1, max_inflight // processes), child,
-                                                   profile))
+                                                   profile, limit_per_host))
         p.start()
         procs.append((p, parent, w))
         paths.append(path)

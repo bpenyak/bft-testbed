@@ -48,6 +48,7 @@
   "drain_max_s": 180,
   "stop_after_fail": 1,
   "max_inflight": 9000,
+  "limit_per_host": 256,
   "generator_cpu_max": 0.5,
   "generator_lag_max_s": 0.05,
   "exclude_faulty_endpoints": true
