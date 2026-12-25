@@ -36,6 +36,17 @@ export IDX N="$NEED"
 IDX=$(cat "$OUT/rank")
 WGIP=$("${LIB[@]}" ip)
 python3 -m http.server 8000 --bind "$WGIP" --directory "$SHARE" >/dev/null 2>&1 &
+# A failed generator must release the sinks instead of leaving them at a barrier.
+on_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    touch "$SHARE/flags/abort"
+    status aborted true
+    log "aborting run (rc=$rc)"
+    sleep 30
+  fi
+}
+trap on_exit EXIT
 "${LIB[@]}" barrier http_up
 status mesh true
 
@@ -53,7 +64,7 @@ if [ "$IDX" -lt "$GEN" ]; then
   "${LIB[@]}" barrier ramp_done
 else
   echo generator > "$OUT/role"
-  python3 -m venv "$WORK/venv"
+  python3.12 -m venv "$WORK/venv"
   "$WORK/venv/bin/pip" install -q eth-account==0.13.4 aiohttp==3.11.10 coincurve==20.0.0
   "${LIB[@]}" barrier sink_up
   EPS=()
