@@ -3,49 +3,76 @@
 
 Answers eth_sendRawTransaction immediately, so the measured ceiling is the
 generator and the tunnel path, not Besu. Any other method returns an error.
-The sink stores no keys.
+The sink stores no keys. Replies stay on one HTTP/1.1 connection, as Besu does.
 """
+import argparse
+import asyncio
 import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+OK_BODY = json.dumps({
+    "jsonrpc": "2.0", "id": 1,
+    "result": "0x" + "11" * 32,
+}).encode()
+ERR_BODY = json.dumps({
+    "jsonrpc": "2.0", "id": 1,
+    "error": {"code": -32601, "message": "method not served by the capacity sink"},
+}).encode()
 
 
-class Handler(BaseHTTPRequestHandler):
-    # HTTP/1.0 closes the TCP connection after every reply. At the campaign RTT
-    # that doubles the round trips and the generator CPU, so the sink keeps the
-    # connection open the way Besu does.
-    protocol_version = "HTTP/1.1"
+def reply(body, close):
+    head = (
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: application/json\r\n"
+        f"Content-Length: {len(body)}\r\n"
+        f"Connection: {'close' if close else 'keep-alive'}\r\n"
+        "\r\n"
+    ).encode()
+    return head + body
 
-    def log_message(self, fmt, *args):
-        return
 
-    def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0"))
-        raw = self.rfile.read(n)
+async def handle(reader, writer):
+    try:
+        while not reader.at_eof():
+            header = await reader.readuntil(b"\r\n\r\n")
+            lines = header.decode("latin1").split("\r\n")
+            fields = {}
+            for line in lines[1:]:
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    fields[key.strip().lower()] = value.strip()
+            length = int(fields.get("content-length", "0"))
+            raw = await reader.readexactly(length) if length else b""
+            try:
+                method = json.loads(raw.decode()).get("method")
+            except Exception:
+                method = None
+            close = fields.get("connection", "").lower() == "close"
+            writer.write(reply(OK_BODY if method == "eth_sendRawTransaction" else ERR_BODY, close))
+            await writer.drain()
+            if close:
+                break
+    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError, OSError):
+        pass
+    finally:
+        writer.close()
         try:
-            req = json.loads(raw.decode())
-        except Exception:
-            req = {}
-        ok = req.get("method") == "eth_sendRawTransaction"
-        body = {"jsonrpc": "2.0", "id": req.get("id", 1)}
-        if ok:
-            body["result"] = "0x" + "11" * 32
-        else:
-            body["error"] = {"code": -32601, "message": "method not served by the capacity sink"}
-        data = json.dumps(body).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+            await writer.wait_closed()
+        except (ConnectionError, OSError):
+            pass
+
+
+async def serve(bind, port):
+    server = await asyncio.start_server(handle, bind, port)
+    async with server:
+        await server.serve_forever()
 
 
 def main():
-    import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--bind", required=True)
     ap.add_argument("--port", type=int, default=8545)
     a = ap.parse_args()
-    ThreadingHTTPServer((a.bind, a.port), Handler).serve_forever()
+    asyncio.run(serve(a.bind, a.port))
 
 
 if __name__ == "__main__":
