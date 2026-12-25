@@ -207,13 +207,18 @@ def cmd_genesis(a):
         enodes.append(f"enode://{pub}@{peers[i]}:30303")
     with open(a.extra_data) as f:
         extra = f.read().strip()
+    consensus = getattr(a, "consensus", "qbft") or "qbft"
+    if consensus not in ("qbft", "ibft2"):
+        raise SystemExit(f"unsupported consensus {consensus}")
+    if a.contract and consensus != "qbft":
+        raise SystemExit("validator contract genesis is QBFT only")
     genesis = {
         "config": {
             "chainId": 1337,
             "berlinBlock": 0,
             "londonBlock": 0,
             "zeroBaseFee": True,
-            "qbft": {
+            consensus: {
                 "blockperiodseconds": a.block_period,
                 "epochlength": 30000,
                 "requesttimeoutseconds": a.request_timeout,
@@ -233,7 +238,7 @@ def cmd_genesis(a):
         # carries an empty validator list.
         with open(a.contract) as f:
             c = json.load(f)
-        genesis["config"]["qbft"]["validatorcontractaddress"] = c["address"]
+        genesis["config"][consensus]["validatorcontractaddress"] = c["address"]
         alloc[c["address"]] = {"balance": "0x0", "code": c["code"],
                                                   "storage": c["storage"]}
     with open(os.path.join(share, "genesis.json"), "w") as f:
@@ -312,6 +317,7 @@ def main():
     p.add_argument("--contract", help="JSON {address, code, storage}: validator contract")
     p.add_argument("--block-period", type=int, default=2)
     p.add_argument("--request-timeout", type=int, default=10)
+    p.add_argument("--consensus", choices=("qbft", "ibft2"), default="qbft")
     p.set_defaults(fn=cmd_genesis)
     p = sub.add_parser("besu-wait"); p.add_argument("--min-blocks", type=int, default=30)
     p.add_argument("--timeout", type=int, default=600); p.set_defaults(fn=cmd_besu_wait)

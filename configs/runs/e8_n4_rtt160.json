@@ -1,0 +1,57 @@
+{
+ "experiment": "E8",
+ "purpose": "TPSmax sensitivity to equalised RTT 160 ms",
+ "n": 4,
+ "seed": 20270854,
+ "target_rtt_ms": 160,
+ "run_timeout_s": 7200,
+ "besu": {
+  "block_period_s": 2,
+  "request_timeout_s": 10,
+  "extra_flags": [
+   "--tx-pool-layer-max-capacity=400000000"
+  ]
+ },
+ "load": {
+  "senders": 6000,
+  "processes": 3,
+  "prewarm": {
+   "lambda": 500,
+   "duration_s": 90
+  },
+  "steps": {
+   "mode": "adaptive",
+   "coarse": {
+    "start": 500,
+    "step": 500,
+    "max": 8000,
+    "window_blocks": 15,
+    "warmup_s": 20,
+    "p95_stop_s": 15.0
+   },
+   "fine": {
+    "start_frac": 0.85,
+    "step_frac": 0.05,
+    "max_steps": 15,
+    "window_blocks": 100,
+    "warmup_s": 30,
+    "cooldown_s": 90,
+    "recover_s": 60,
+    "recover_lambda": 500,
+    "extend_steps": 5
+   }
+  },
+  "transition_s": 15,
+  "drain_max_s": 60,
+  "stop_after_fail": 1,
+  "max_inflight": 9000,
+  "generator_cpu_max": 0.5,
+  "generator_lag_max_s": 0.05
+ },
+ "pass_rule": {
+  "committed_ratio_min": 0.95,
+  "p95_latency_max_s": 5.0,
+  "reject_share_max": 0.01
+ },
+ "tail_s": 10
+}

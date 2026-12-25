@@ -1,6 +1,6 @@
 {
  "paused": false,
- "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan). v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; 5 starts, 3 valid). Not queued: e9_n4_k1, e9_n6_k1 (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD). e9_n10_k1 reps 8-12 added 22.12.2026: E10 waits for 5 valid k1, and reps 1-7 can be exhausted by invalids (k1#2 invalid) before that count; oversampling still stops at 5 valid. e9_n10_k2 and e9_n10_k3 reps 8-10 added 23.12.2026: k2#5 invalid V1 after its runner lost communication and rank 4 artifact was missing; reps 1-7 leave only two starts for two needed valids. Extras sit before E10 and run only while the cell is below 5 valid.",
+ "comment": "E1+E2 block-randomised: 7 starts per n, stop at 5 valid; E4/E5-core: 4 starts per config, stop at 3 valid; E7: 7 starts, stop at 5 valid (SUFFICIENCY.md, 4); fault runs wait for E1 of their n; E1 reps 8-14 added after high invalid rate on n=8 (15.12.2026); E7 baseline/load_osc reps 8-14 added after pre-fix invalids exhausted 1-7 (18.12.2026). E7b (static twin of fault_ramp, tau=0.09 on fault_ramp and baseline): 7 starts, stop at 5 valid (19.12.2026, ABC plan). v1.2 (21.12.2026): E11 (request timeout 4 s; 5 starts, 3 valid), then E9 at n = 10 (TPSmax with k silent validators; 7 starts, 5 valid; control e9_n10_k0: 3 valid), then E10 (controller vs adaptive adversary; 5 starts, 3 valid). Not queued: e9_n4_k1, e9_n6_k1 (pilot e9_n4_k1#0 invalid, see make_configs.V12_HOLD). e9_n10_k1 reps 8-12 added 22.12.2026: E10 waits for 5 valid k1, and reps 1-7 can be exhausted by invalids (k1#2 invalid) before that count; oversampling still stops at 5 valid. e9_n10_k2 and e9_n10_k3 reps 8-10 added 23.12.2026: k2#5 invalid V1 after its runner lost communication and rank 4 artifact was missing; reps 1-7 leave only two starts for two needed valids. Extras sit before E10 and run only while the cell is below 5 valid. 25.12.2026: queue the remaining n=4 silent cell (reps 5-7, stop at 5 valid) and the flap-20 restore hold (reps 2-5, stop at 3 valid). e9_n6_k1 is already complete and stays out of the queue. E12 and E8 configs exist but are not queued until the IBFT pilot is scored.",
  "need_valid": {
   "e1_n4": 5,
   "e1_n5": 5,
@@ -43,7 +43,9 @@
   "e10_flap120": 3,
   "e10_exhaust": 3,
   "e10_adjacent_static": 3,
-  "e10_adjacent": 3
+  "e10_adjacent": 3,
+  "e9_n4_k1": 5,
+  "e10_flap20_hold": 3
  },
  "entries": [
   {
@@ -1400,6 +1402,34 @@
    "config": "e11_e1_n10_rt4",
    "rep": 8,
    "requires": "e1_n10"
+  },
+  {
+   "config": "e9_n4_k1",
+   "rep": 5
+  },
+  {
+   "config": "e9_n4_k1",
+   "rep": 6
+  },
+  {
+   "config": "e9_n4_k1",
+   "rep": 7
+  },
+  {
+   "config": "e10_flap20_hold",
+   "rep": 2
+  },
+  {
+   "config": "e10_flap20_hold",
+   "rep": 3
+  },
+  {
+   "config": "e10_flap20_hold",
+   "rep": 4
+  },
+  {
+   "config": "e10_flap20_hold",
+   "rep": 5
   }
  ]
 }

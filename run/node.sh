@@ -55,6 +55,21 @@ ADAPTIVE=$(cfg '1 if c.get("adaptive") else 0')
 TARGET_RTT_MS=$(cfg 'c.get("target_rtt_ms", 80)')
 PERIOD=$(cfg 'c["besu"]["block_period_s"]')
 REQ_TIMEOUT=$(cfg 'c["besu"]["request_timeout_s"]')
+CONSENSUS=$(cfg 'c["besu"].get("consensus", "qbft")')
+if [ "$CONSENSUS" = ibft2 ]; then
+  EXTRA_TYPE=IBFT_EXTRA_DATA
+  RPC_API=IBFT
+elif [ "$CONSENSUS" = qbft ]; then
+  EXTRA_TYPE=QBFT_EXTRA_DATA
+  RPC_API=QBFT
+else
+  echo "unsupported consensus $CONSENSUS" >&2
+  exit 1
+fi
+if [ "$ADAPTIVE" = 1 ] && [ "$CONSENSUS" != qbft ]; then
+  echo "adaptive validator contract requires QBFT" >&2
+  exit 1
+fi
 RUN_TIMEOUT=$(cfg 'c.get("run_timeout_s", 7200)')
 export SHARE="${RUNNER_TEMP:-/tmp}/share"
 DATA="${RUNNER_TEMP:-/tmp}/besu-data"
@@ -150,10 +165,10 @@ if [ "$ROLE" = generator ]; then
   else
     cp "$WORK/validators.json" "$WORK/extra_validators.json"
   fi
-  besu rlp encode --from=/work/extra_validators.json --type=QBFT_EXTRA_DATA --to=/work/extra_data.txt >/dev/null
+  besu rlp encode --from=/work/extra_validators.json --type="$EXTRA_TYPE" --to=/work/extra_data.txt >/dev/null
   "${LIB[@]}" genesis --validators "$NV" --nodes "$NB" --collected "$WORK/collected" \
     --extra-data "$WORK/extra_data.txt" --alloc "$WORK/alloc.json" "${CONTRACT[@]}" \
-    --block-period "$PERIOD" --request-timeout "$REQ_TIMEOUT"
+    --block-period "$PERIOD" --request-timeout "$REQ_TIMEOUT" --consensus "$CONSENSUS"
   cp "$SHARE/genesis.json" "$SHARE/static-nodes.json" "$SHARE/nodes.json" "$OUT/"
   touch "$SHARE/flags/genesis_ready"
 fi
@@ -184,7 +199,7 @@ if [ "$ROLE" != generator ]; then
     --p2p-host="$WGIP" --p2p-interface="$WGIP" --p2p-port=30303 \
     --discovery-enabled=false \
     --rpc-http-enabled --rpc-http-host="$WGIP" --rpc-http-port=8545 \
-    --rpc-http-api=ETH,NET,QBFT,ADMIN,TXPOOL --host-allowlist='*' \
+    --rpc-http-api=ETH,NET,"$RPC_API",ADMIN,TXPOOL --host-allowlist='*' \
     --rpc-http-max-active-connections=1000 \
     --min-gas-price=0 \
     --sync-min-peers=1 \
