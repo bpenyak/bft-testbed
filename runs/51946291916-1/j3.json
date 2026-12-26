@@ -1,0 +1,1 @@
+{"job": 3, "ip": "172.183.133.248", "port": 32824, "mapping": "endpoint_independent", "azure": {"location": "northcentralus", "vmSize": "Standard_D4ds_v5"}, "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C", "local_ip": "10.1.0.204", "wg_pub": "/iLXNRBNK/Gj6KQqUZfU6RAhz/y9QKQtjA0ERtnmZxk="}
