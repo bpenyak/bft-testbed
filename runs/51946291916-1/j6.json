@@ -1,0 +1,1 @@
+{"job": 6, "ip": "172.208.127.194", "port": 64512, "mapping": "endpoint_independent", "azure": {"location": "eastus", "vmSize": "Standard_D4ads_v5"}, "cpu_model": "AMD EPYC 7763 64-Core Processor", "local_ip": "10.1.0.162", "wg_pub": "ZAWxTAOVpT3C6VsMarrVVvnTNkpnzq3CrLU+7et/k0I="}
