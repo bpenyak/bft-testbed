@@ -303,6 +303,27 @@ def main():
             kmax = int(nc // math.ceil(kap - 1e-9))
             m[f"resUniKstat{name}{d}"] = str(kmax)
     m["resUniPsiLow"] = "0.5"
+    # Measured psi only at n = 10. The product psi * L_r is the capacity bound
+    # under k silent validators at that size. It is not applied to any other n,
+    # and it does not replace the latency condition.
+    e9p = os.path.join(a.processed, "e9.json")
+    if os.path.exists(e9p):
+        e9 = json.load(open(e9p, encoding="utf-8"))
+        res["psi_bound_n10"] = {"L_r": L_r, "loads": dict(LOADS, El=mD_el), "k": {}}
+        for k, word in ((1, "One"), (2, "Two"), (3, "Three")):
+            ratio = (e9.get("cells") or {}).get(f"10,{k}", {}).get("ratio") or {}
+            if not ratio:
+                continue
+            point, lo = ratio["psi"] * L_r, ratio["lo"] * L_r
+            res["psi_bound_n10"]["k"][str(k)] = {
+                "psi": ratio["psi"], "lo": ratio["lo"],
+                "bound": point, "bound_lo": lo,
+                "holds_point": {name: point >= mD for name, mD in dict(LOADS, El=mD_el).items()},
+                "holds_lo": {name: lo >= mD for name, mD in dict(LOADS, El=mD_el).items()},
+            }
+            m[f"resPsiBoundK{word}"] = f"{point:,.0f}".replace(",", "\\,")
+            m[f"resPsiBoundK{word}Lo"] = f"{lo:,.0f}".replace(",", "\\,")
+            print("psi bound", k, round(point), round(lo))
     m["resUniShortfall"] = f"{summary['e1']['decision']['shortfall_factor']:.0f}"
     m["resUniDSixty"] = f"{summary['e1']['fit_d2']['B_lcb'] / (mD_el / 1398.0):.0f}"
     m["resUniLoadEl"] = f"{mD_el:,.0f}".replace(",", "\\,")

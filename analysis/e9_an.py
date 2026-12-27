@@ -42,6 +42,14 @@ PAPER = os.path.normpath(os.path.join(HERE, "..", ".."))
 WORD = {1: "One", 2: "Two", 3: "Three", 4: "Four", 6: "Six", 10: "Ten"}
 CELLS = [(10, 1), (10, 2), (10, 3), (6, 1), (4, 1)]
 P, RT = 2.0, 10.0
+# 25.12.2026: reps 5-7 of the n=4 silent cell passed the gates, but their windows
+# overlapped another run of the same cell. They stay in the archive and out of psi.
+OVERLAP_EXCLUDE = {("e9_n4_k1", 5), ("e9_n4_k1", 6), ("e9_n4_k1", 7)}
+
+
+def counted(r):
+    return (r.get("valid") and r.get("rep", 1) >= 1
+            and (r.get("config"), r.get("rep")) not in OVERLAP_EXCLUDE)
 
 # two-sided 90 % quantiles of Student's t (df 1..30); beyond: normal
 T90 = [6.314, 2.920, 2.353, 2.132, 2.015, 1.943, 1.895, 1.860, 1.833, 1.812, 1.796, 1.782,
@@ -55,7 +63,7 @@ def t90(df):
 
 def caps(recs, cfg):
     return [r["summary"]["tpsmax_cap"] for r in recs
-            if r["config"] == cfg and r.get("valid") and r.get("rep", 1) >= 1
+            if r["config"] == cfg and counted(r)
             and (r.get("summary") or {}).get("tpsmax_cap")]
 
 
@@ -82,7 +90,7 @@ def first_fail(rec):
 
 def fails(recs, cfg):
     out = [first_fail(r) for r in recs
-           if r["config"] == cfg and r.get("valid") and r.get("rep", 1) >= 1]
+           if r["config"] == cfg and counted(r)]
     return [x for x in out if x]
 
 
